@@ -38,7 +38,7 @@ shim/utility.h — минимальный shim для `Utility::crc32c` и не�
 | `src/upstream_adapter/UpstreamShims.cpp` | Заглушка `TcpHub::ping()` для линковки `datatypes.h` без GUI. |
 | `src/configuration/ConfigService.*` | Загрузка XML-метаданных по версии прошивки, канонические значения, строгая валидация, XML roundtrip, backup/restore с SHA-256, diff с допусками, автоматические копии, журнал `changes.jsonl`. |
 | `tests/test_main.cpp` | Модульные и интеграционные тесты: схемы, ошибки, метаданные/валидация/backup, fake-транспорт, CLI через PTY (status/info/config get/set/backup/diff/restore/monitor). |
-| `scripts/` | `build.sh`/`test.sh` (Linux-проверка), `cross-build-win64.sh` (кросс-сборка PE), `build.ps1`/`test.ps1` (Windows), `package-win64.sh` (упаковка). |
+| `scripts/` | `build.sh`/`test.sh` (Linux-проверка), `cross-build-win64.sh` (кросс-сборка PE), `build.ps1`/`test.ps1` (Windows), `package-win64.ps1` (переносимая Windows-упаковка), `package-win64.sh` (упаковка кросс-сборки). |
 | `schemas/` | Сгенерированные JSON Schema (по одной на сущность/команду). |
 
 ## 3. Интеграция с upstream
@@ -114,7 +114,7 @@ apply: проверка отсутствия активной ошибки → �
 - `Transport` абстрагирован; `FakeTransport` эмулирует контроллер 8.00 в памяти.
 - PTY-эмулятор (`PtyFakeDevice`) запускает реальный `motor-cli` с `--port` и проверяет полный цикл CLI: dry-run/apply/backup/diff/restore/monitor.
 - XML/JSON-валидация, backup-контрольные суммы и ошибки проверяются без устройства.
-- Проверки на физическом оборудовании и Windows-хосте остаются заблокированными (`KI-012`, `TEST-005`).
+- Проверки на Windows-хосте (MSVC-сборка, переносимая упаковка, Git-история) выполнены 2026-12-19; проверки на физическом оборудовании остаются заблокированными (`KI-012`, `TEST-005`, `TEST-016`).
 
 ## 7.1. Локальная Git-история
 
@@ -122,6 +122,6 @@ apply: проверка отсутствия активной ошибки → �
 
 ## 8. Открытые вопросы
 
-- `AI-003`: отдельная машиночитаемая схема аргументов CLI (сейчас аргументы описаны в `docs/CLI.md`).
 - Проверка custom-конфигурации и CAN на реальных устройствах.
-- Упаковка переносимой Windows-сборки с полным набором runtime DLL (`KI-011`, `BUILD-008`); нативная сборка MSVC и запуск `.exe` с Qt DLL в `PATH` проверены 2026-12-19 (`KI-015` закрыт).
+- Проверка Git-истории на реальном контроллере (`TEST-016`, `KI-017`).
+- Закрыто 2026-12-19: `AI-003` (схема аргументов), нативная сборка MSVC и запуск `.exe` (`KI-015`, `BUILD-010`), переносимая Windows-упаковка с Qt/CRT/ICU DLL (`KI-011`, `BUILD-008`), Git-история на Windows-хосте (`TEST-015`).

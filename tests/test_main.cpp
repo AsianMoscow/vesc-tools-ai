@@ -1,5 +1,6 @@
 #include "ConfigService.h"
 #include "DeviceSession.h"
+#include "HistoryService.h"
 #include "Error.h"
 #include "Json.h"
 #include "Schema.h"
@@ -11,6 +12,8 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
+#include <QProcessEnvironment>
 #include <QJsonDocument>
 #include <QTemporaryDir>
 #include <QJsonArray>
@@ -780,6 +783,347 @@ static void testCliNegativeScenarios() {
 }
 #endif
 
+struct HistoryCliResult {
+    int exitCode = -1;
+    QByteArray out;
+    QByteArray err;
+    QJsonDocument doc;
+};
+
+static HistoryCliResult runHistoryCli(const QStringList &args, const QString &pathOverride = QString()) {
+    HistoryCliResult r;
+    QProcess p;
+    if (!pathOverride.isNull()) {
+        QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+        env.remove(QStringLiteral("PATH"));
+        env.remove(QStringLiteral("Path"));
+        env.insert(QStringLiteral("PATH"), pathOverride);
+        p.setProcessEnvironment(env);
+    }
+    p.start(QStringLiteral(MOTOR_CLI_PATH), args);
+    if (!p.waitForStarted(3000)) return r;
+    if (!p.waitForFinished(20000)) {
+        p.kill();
+        p.waitForFinished(1000);
+    }
+    r.out = p.readAllStandardOutput();
+    r.err = p.readAllStandardError();
+    r.exitCode = p.exitCode();
+    r.doc = QJsonDocument::fromJson(r.out);
+    return r;
+}
+
+static QString pathWithoutGit() {
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    QString path = env.value(QStringLiteral("PATH"));
+    if (path.isEmpty()) path = env.value(QStringLiteral("Path"));
+    QStringList kept;
+    for (const QString &entry : path.split(QDir::listSeparator(), Qt::SkipEmptyParts)) {
+        const bool hasGit = QFileInfo::exists(QDir(entry).filePath(QStringLiteral("git.exe"))) ||
+                            QFileInfo::exists(QDir(entry).filePath(QStringLiteral("git")));
+        if (!hasGit) kept.append(entry);
+    }
+    if (kept.isEmpty()) kept.append(QDir::tempPath());
+    return kept.join(QDir::listSeparator());
+}
+
+static QByteArray localGitConfig(const QString &root, const QString &key) {
+    QProcess p;
+    p.start(QStringLiteral("git"), QStringList{QStringLiteral("-C"), root, QStringLiteral("config"),
+                                               QStringLiteral("--local"), QStringLiteral("--get"), key});
+    if (!p.waitForStarted(3000) || !p.waitForFinished(5000)) return {};
+    return p.readAllStandardOutput().trimmed();
+}
+
+static void testHistoryWindowsHost() {
+    const QString uuid = QStringLiteral("0102030405060708090a0b0c");
+    const QString section = QStringLiteral("motor");
+    const QString branch = QStringLiteral("device/0102030405060708090a0b0c/motor");
+
+    int globalNameBefore = -1, globalMailBefore = -1;
+    QByteArray globalNameBeforeOut, globalMailBeforeOut;
+    {
+        QProcess p;
+        p.start(QStringLiteral("git"), QStringList{QStringLiteral("config"), QStringLiteral("--global"), QStringLiteral("--get"), QStringLiteral("user.name")});
+        if (p.waitForStarted(3000) && p.waitForFinished(5000)) {
+            globalNameBefore = p.exitCode();
+            globalNameBeforeOut = p.readAllStandardOutput().trimmed();
+        }
+        QProcess p2;
+        p2.start(QStringLiteral("git"), QStringList{QStringLiteral("config"), QStringLiteral("--global"), QStringLiteral("--get"), QStringLiteral("user.email")});
+        if (p2.waitForStarted(3000) && p2.waitForFinished(5000)) {
+            globalMailBefore = p2.exitCode();
+            globalMailBeforeOut = p2.readAllStandardOutput().trimmed();
+        }
+    }
+
+    QTemporaryDir historyDir;
+    CHECK(historyDir.isValid(), "history host temp dir created");
+    if (!historyDir.isValid()) return;
+    HistoryService svc(historyDir.path());
+    bool initOk = true;
+    try {
+        svc.init();
+    } catch (const AppError &e) {
+        initOk = false;
+        std::fprintf(stderr, "history init failed: %s (%s)\n", qPrintable(e.codeName()), qPrintable(e.message()));
+    }
+    CHECK(initOk && svc.isInitialized(), "history host init succeeds with git in PATH");
+    CHECK(QFileInfo::exists(QDir(historyDir.path()).filePath(QStringLiteral(".git/HEAD"))), "history repository has .git/HEAD");
+    CHECK(svc.branchName(QStringLiteral("0102030405060708090A0B0C"), section) == branch,
+          "history branch name normalizes UUID and section");
+    CHECK(localGitConfig(historyDir.path(), QStringLiteral("user.name")) == QByteArray("motor-cli"),
+          "history uses local git identity user.name");
+    CHECK(localGitConfig(historyDir.path(), QStringLiteral("user.email")) == QByteArray("motor-cli@localhost"),
+          "history uses local git identity user.email");
+
+    const QString xml = QStringLiteral("<xml version=\"1.0\"><root>test</root></xml>");
+    HistoryService::SnapshotInput before;
+    before.uuid = uuid;
+    before.section = section;
+    before.firmwareVersion = QStringLiteral("8.00");
+    before.hardwareName = QStringLiteral("TestHW");
+    before.xml = xml;
+    before.parameters = QJsonObject{{QStringLiteral("a"), 1}};
+    before.requestId = QStringLiteral("req-win-1");
+    before.requestText = QStringLiteral("Проверить настройку");
+    before.reason = QStringLiteral("Плановый снимок");
+    before.action = QStringLiteral("Снимок состояния контроллера");
+    before.phase = QStringLiteral("BEFORE");
+    QString beforeCommit;
+    bool beforeOk = true;
+    try {
+        beforeCommit = svc.snapshot(before);
+    } catch (const AppError &e) {
+        beforeOk = false;
+        std::fprintf(stderr, "history BEFORE snapshot failed: %s (%s)\n", qPrintable(e.codeName()), qPrintable(e.message()));
+    }
+    CHECK(beforeOk && beforeCommit.size() == 40, "history BEFORE snapshot creates commit");
+    CHECK(svc.branchExists(branch), "history BEFORE snapshot creates device branch");
+    CHECK(svc.branchHead(branch) == beforeCommit, "history branch head points to BEFORE commit");
+
+    HistoryService::SnapshotInput after = before;
+    after.parameters = QJsonObject{{QStringLiteral("a"), 2}};
+    after.requestId = QStringLiteral("req-win-2");
+    after.requestText = QStringLiteral("Изменить настройку");
+    after.reason = QStringLiteral("Тест изменения");
+    after.phase = QStringLiteral("AFTER");
+    after.changes = QJsonArray{QJsonObject{{QStringLiteral("name"), QStringLiteral("a")},
+                                           {QStringLiteral("description"), QStringLiteral("Тестовый параметр")},
+                                           {QStringLiteral("old"), 1},
+                                           {QStringLiteral("new"), 2},
+                                           {QStringLiteral("unit"), QStringLiteral("A")}}};
+    QString afterCommit;
+    bool afterOk = true;
+    try {
+        afterCommit = svc.snapshot(after);
+    } catch (const AppError &e) {
+        afterOk = false;
+        std::fprintf(stderr, "history AFTER snapshot failed: %s (%s)\n", qPrintable(e.codeName()), qPrintable(e.message()));
+    }
+    CHECK(afterOk && afterCommit.size() == 40 && afterCommit != beforeCommit, "history AFTER snapshot creates new commit");
+    CHECK(svc.branchHead(branch) == afterCommit, "history branch advances to AFTER commit");
+
+    QJsonObject last = svc.lastSnapshot(uuid, section);
+    CHECK(last.value(QStringLiteral("_commit")).toString() == afterCommit &&
+          last.value(QStringLiteral("a")).toInt() == 2, "history lastSnapshot returns latest parameters");
+    QJsonObject lastReq = svc.lastRequest(uuid, section);
+    CHECK(lastReq.value(QStringLiteral("request_id")).toString() == QStringLiteral("req-win-2") &&
+          lastReq.value(QStringLiteral("phase")).toString() == QStringLiteral("AFTER") &&
+          lastReq.value(QStringLiteral("parent_commit")).toString() == beforeCommit,
+          "history lastRequest records AFTER phase and parent commit");
+
+    QJsonArray branches = svc.branches();
+    bool foundBranch = false;
+    for (const QJsonValue &v : branches) {
+        QJsonObject o = v.toObject();
+        if (o.value(QStringLiteral("branch")).toString() == branch &&
+            o.value(QStringLiteral("uuid")).toString() == uuid &&
+            o.value(QStringLiteral("section")).toString() == section &&
+            o.value(QStringLiteral("commit")).toString() == afterCommit) foundBranch = true;
+    }
+    CHECK(foundBranch, "history branches lists device branch and head");
+    QJsonArray devices = svc.devices();
+    bool foundDevice = false;
+    for (const QJsonValue &v : devices) {
+        QJsonObject o = v.toObject();
+        if (o.value(QStringLiteral("uuid")).toString() == uuid &&
+            o.value(QStringLiteral("sections")).toArray().contains(QJsonValue(section))) foundDevice = true;
+    }
+    CHECK(foundDevice, "history devices lists device UUID and sections");
+
+    QJsonObject log = svc.log(branch);
+    QJsonArray commits = log.value(QStringLiteral("commits")).toArray();
+    CHECK(commits.size() == 2, "history log contains BEFORE and AFTER commits");
+    if (commits.size() >= 2) {
+        QJsonObject head = commits.at(0).toObject();
+        QJsonObject prev = commits.at(1).toObject();
+        CHECK(head.value(QStringLiteral("commit")).toString() == afterCommit &&
+              prev.value(QStringLiteral("commit")).toString() == beforeCommit, "history log is ordered newest first");
+        const QString headMsg = head.value(QStringLiteral("message")).toString();
+        const QString prevMsg = prev.value(QStringLiteral("message")).toString();
+        CHECK(headMsg.contains(QStringLiteral("ЗАПРОС ПОЛЬЗОВАТЕЛЯ")) &&
+              headMsg.contains(QStringLiteral("ИЗМЕНЁННЫЕ ПАРАМЕТРЫ")) &&
+              headMsg.contains(QStringLiteral("ПОСЛЕДСТВИЯ И РИСКИ")) &&
+              headMsg.contains(QStringLiteral("ПРОВЕРКА")) &&
+              headMsg.contains(QStringLiteral("ВОССТАНОВЛЕНИЕ")) &&
+              headMsg.contains(QStringLiteral("РЕЗУЛЬТАТ")),
+              "history commit message contains all required sections");
+        CHECK(headMsg.contains(QStringLiteral("Изменить настройку")) &&
+              headMsg.contains(QStringLiteral("Тест изменения")) &&
+              prevMsg.contains(QStringLiteral("Проверить настройку")) &&
+              prevMsg.contains(QStringLiteral("Плановый снимок")),
+              "history commit message contains request, request text and reason");
+        CHECK(headMsg.contains(QStringLiteral("Абсолютная разница: 1")) &&
+              headMsg.contains(QStringLiteral("Относительная разница: 100.0000%")),
+              "history commit message contains computed differences");
+    }
+
+    QJsonObject shown = svc.show(afterCommit);
+    CHECK(shown.value(QStringLiteral("commit")).toString() == afterCommit &&
+          shown.value(QStringLiteral("request")).toObject().value(QStringLiteral("request_id")).toString() == QStringLiteral("req-win-2") &&
+          shown.value(QStringLiteral("device")).toObject().value(QStringLiteral("uuid")).toString() == uuid &&
+          shown.value(QStringLiteral("config")).toObject().value(QStringLiteral("a")).toInt() == 2 &&
+          shown.value(QStringLiteral("message")).toString().contains(QStringLiteral("ПОЛЬЗОВАТЕЛЯ")),
+          "history show returns commit metadata, config and message");
+
+    QJsonObject diff = svc.diff(beforeCommit, afterCommit);
+    QJsonArray changes = diff.value(QStringLiteral("changes")).toArray();
+    CHECK(diff.value(QStringLiteral("identical")).toBool() == false && changes.size() == 1, "history diff reports one change");
+    if (changes.size() == 1) {
+        QJsonObject c = changes.at(0).toObject();
+        CHECK(c.value(QStringLiteral("name")).toString() == QStringLiteral("a") &&
+              c.value(QStringLiteral("old")).toInt() == 1 && c.value(QStringLiteral("new")).toInt() == 2,
+              "history diff contains old and new values");
+    }
+    CHECK(svc.diff(afterCommit, afterCommit).value(QStringLiteral("identical")).toBool() == true,
+          "history diff of identical commits is empty");
+
+    QJsonObject verify = svc.verify();
+    CHECK(verify.value(QStringLiteral("valid")).toBool() == true, "history verify reports valid repository");
+    QJsonArray checked = verify.value(QStringLiteral("branches")).toArray();
+    CHECK(checked.size() == 1 && checked.at(0).toObject().value(QStringLiteral("branch")).toString() == branch &&
+          checked.at(0).toObject().value(QStringLiteral("checksums_valid")).toBool() == true,
+          "history verify checks branch checksums");
+
+    QString exportFile = historyDir.filePath(QStringLiteral("history-export.json"));
+    bool exportOk = true;
+    try {
+        svc.exportSnapshot(afterCommit, exportFile);
+    } catch (const AppError &e) {
+        exportOk = false;
+        std::fprintf(stderr, "history export failed: %s\n", qPrintable(e.message()));
+    }
+    QFile exported(exportFile);
+    QJsonObject exportedObj;
+    if (exported.open(QIODevice::ReadOnly)) exportedObj = QJsonDocument::fromJson(exported.readAll()).object();
+    CHECK(exportOk && exportedObj.value(QStringLiteral("commit")).toString() == afterCommit &&
+          exportedObj.value(QStringLiteral("config")).toObject().value(QStringLiteral("a")).toInt() == 2 &&
+          exportedObj.value(QStringLiteral("config_xml")).toString() == xml &&
+          exportedObj.value(QStringLiteral("request")).toObject().value(QStringLiteral("request_id")).toString() == QStringLiteral("req-win-2"),
+          "history export writes snapshot with config, XML and request");
+
+    // Offline CLI commands operate on the same repository without a connected controller.
+    HistoryCliResult cliInit = runHistoryCli({QStringLiteral("history"), QStringLiteral("init"),
+                                              QStringLiteral("--history-dir"), historyDir.path(), QStringLiteral("--compact")});
+    CHECK(cliInit.exitCode == 0 && cliInit.doc.object().value(QStringLiteral("ok")).toBool() &&
+          cliInit.doc.object().value(QStringLiteral("data")).toObject().value(QStringLiteral("initialized")).toBool(),
+          "CLI history init succeeds offline");
+
+    HistoryCliResult cliDevices = runHistoryCli({QStringLiteral("history"), QStringLiteral("devices"),
+                                                 QStringLiteral("--history-dir"), historyDir.path(), QStringLiteral("--compact")});
+    bool cliFoundDevice = false;
+    for (const QJsonValue &v : cliDevices.doc.object().value(QStringLiteral("data")).toObject().value(QStringLiteral("devices")).toArray()) {
+        if (v.toObject().value(QStringLiteral("uuid")).toString() == uuid) cliFoundDevice = true;
+    }
+    CHECK(cliDevices.exitCode == 0 && cliFoundDevice, "CLI history devices lists device offline");
+
+    HistoryCliResult cliBranches = runHistoryCli({QStringLiteral("history"), QStringLiteral("branches"),
+                                                  QStringLiteral("--history-dir"), historyDir.path(), QStringLiteral("--compact")});
+    bool cliFoundBranch = false;
+    for (const QJsonValue &v : cliBranches.doc.object().value(QStringLiteral("data")).toObject().value(QStringLiteral("branches")).toArray()) {
+        if (v.toObject().value(QStringLiteral("branch")).toString() == branch) cliFoundBranch = true;
+    }
+    CHECK(cliBranches.exitCode == 0 && cliFoundBranch, "CLI history branches lists branch offline");
+
+    HistoryCliResult cliLog = runHistoryCli({QStringLiteral("history"), QStringLiteral("log"), QStringLiteral("--history-dir"),
+                                             historyDir.path(), QStringLiteral("--uuid"), uuid, section, QStringLiteral("--compact")});
+    QJsonArray cliCommits = cliLog.doc.object().value(QStringLiteral("data")).toObject().value(QStringLiteral("commits")).toArray();
+    CHECK(cliLog.exitCode == 0 && cliCommits.size() == 2, "CLI history log returns both commits offline");
+    if (cliCommits.size() >= 1) {
+        const QString msg = cliCommits.at(0).toObject().value(QStringLiteral("message")).toString();
+        CHECK(msg.contains(QStringLiteral("ЗАПРОС ПОЛЬЗОВАТЕЛЯ")) && msg.contains(QStringLiteral("Изменить настройку")),
+              "CLI history log returns detailed Russian commit message");
+    }
+
+    HistoryCliResult cliShow = runHistoryCli({QStringLiteral("history"), QStringLiteral("show"), QStringLiteral("--history-dir"),
+                                              historyDir.path(), QStringLiteral("--commit"), afterCommit, QStringLiteral("--compact")});
+    QJsonObject cliShowData = cliShow.doc.object().value(QStringLiteral("data")).toObject();
+    CHECK(cliShow.exitCode == 0 && cliShowData.value(QStringLiteral("commit")).toString() == afterCommit &&
+          cliShowData.value(QStringLiteral("request")).toObject().value(QStringLiteral("request_id")).toString() == QStringLiteral("req-win-2") &&
+          cliShowData.value(QStringLiteral("config")).toObject().value(QStringLiteral("a")).toInt() == 2,
+          "CLI history show returns commit data offline");
+
+    HistoryCliResult cliDiff = runHistoryCli({QStringLiteral("history"), QStringLiteral("diff"), QStringLiteral("--history-dir"),
+                                              historyDir.path(), QStringLiteral("--from"), beforeCommit, QStringLiteral("--to"), afterCommit,
+                                              QStringLiteral("--compact")});
+    CHECK(cliDiff.exitCode == 0 &&
+          cliDiff.doc.object().value(QStringLiteral("data")).toObject().value(QStringLiteral("changes")).toArray().size() == 1,
+          "CLI history diff reports change offline");
+
+    HistoryCliResult cliVerify = runHistoryCli({QStringLiteral("history"), QStringLiteral("verify"), QStringLiteral("--history-dir"),
+                                                historyDir.path(), QStringLiteral("--compact")});
+    CHECK(cliVerify.exitCode == 0 &&
+          cliVerify.doc.object().value(QStringLiteral("data")).toObject().value(QStringLiteral("valid")).toBool(),
+          "CLI history verify succeeds offline");
+
+    QString cliExportFile = historyDir.filePath(QStringLiteral("history-cli-export.json"));
+    HistoryCliResult cliExport = runHistoryCli({QStringLiteral("history"), QStringLiteral("export"), QStringLiteral("--history-dir"),
+                                                historyDir.path(), QStringLiteral("--commit"), afterCommit, QStringLiteral("--output"),
+                                                cliExportFile, QStringLiteral("--compact")});
+    QFile cliExported(cliExportFile);
+    QJsonObject cliExportedObj;
+    if (cliExported.open(QIODevice::ReadOnly)) cliExportedObj = QJsonDocument::fromJson(cliExported.readAll()).object();
+    CHECK(cliExport.exitCode == 0 && QFileInfo::exists(cliExportFile) &&
+          cliExportedObj.value(QStringLiteral("commit")).toString() == afterCommit &&
+          cliExportedObj.value(QStringLiteral("config")).toObject().value(QStringLiteral("a")).toInt() == 2,
+          "CLI history export writes snapshot offline");
+
+    // Without git in PATH the history command must fail cleanly with GIT_NOT_FOUND.
+    QTemporaryDir noGitHistory;
+    CHECK(noGitHistory.isValid(), "history no-git temp dir created");
+    HistoryCliResult noGit = runHistoryCli({QStringLiteral("history"), QStringLiteral("init"),
+                                            QStringLiteral("--history-dir"), noGitHistory.path(), QStringLiteral("--compact")},
+                                           pathWithoutGit());
+    QJsonObject noGitErr = noGit.doc.object().value(QStringLiteral("error")).toObject();
+    CHECK(noGit.exitCode == 1 && noGit.doc.object().value(QStringLiteral("ok")).toBool() == false &&
+          noGitErr.value(QStringLiteral("code")).toString() == QStringLiteral("INTERNAL_ERROR") &&
+          noGitErr.value(QStringLiteral("details")).toObject().value(QStringLiteral("reason")).toString() == QStringLiteral("GIT_NOT_FOUND"),
+          "history init without git reports INTERNAL_ERROR/GIT_NOT_FOUND");
+    CHECK(!QFileInfo::exists(QDir(noGitHistory.path()).filePath(QStringLiteral(".git/HEAD"))),
+          "history init without git does not create repository");
+
+    int globalNameAfter = -1, globalMailAfter = -1;
+    QByteArray globalNameAfterOut, globalMailAfterOut;
+    {
+        QProcess p;
+        p.start(QStringLiteral("git"), QStringList{QStringLiteral("config"), QStringLiteral("--global"), QStringLiteral("--get"), QStringLiteral("user.name")});
+        if (p.waitForStarted(3000) && p.waitForFinished(5000)) {
+            globalNameAfter = p.exitCode();
+            globalNameAfterOut = p.readAllStandardOutput().trimmed();
+        }
+        QProcess p2;
+        p2.start(QStringLiteral("git"), QStringList{QStringLiteral("config"), QStringLiteral("--global"), QStringLiteral("--get"), QStringLiteral("user.email")});
+        if (p2.waitForStarted(3000) && p2.waitForFinished(5000)) {
+            globalMailAfter = p2.exitCode();
+            globalMailAfterOut = p2.readAllStandardOutput().trimmed();
+        }
+    }
+    CHECK(globalNameBefore == globalNameAfter && globalNameBeforeOut == globalNameAfterOut &&
+          globalMailBefore == globalMailAfter && globalMailBeforeOut == globalMailAfterOut,
+          "history operations do not modify global git configuration");
+}
+
 class SilentTransport : public Transport {
 public:
     bool open(QString *) override { m_open = true; return true; }
@@ -864,6 +1208,7 @@ int main(int argc, char **argv) {
     testMetadataAndValidation();
     testFakeDeviceProtocol();
     testDeviceErrors();
+    testHistoryWindowsHost();
 #ifdef Q_OS_UNIX
     testCliEndToEnd();
     testCliNegativeScenarios();
