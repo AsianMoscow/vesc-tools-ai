@@ -1,6 +1,6 @@
 # CONTEXT — актуальное состояние проекта
 
-> Обновлено: 2026-12-18. При начале сессии сверяйте с `git state` и `.ai/HANDOFF.md`.
+> Обновлено: 2026-12-19. При начале сессии сверяйте с `git state` и `.ai/HANDOFF.md`.
 
 ## 1. Кратко
 
@@ -13,8 +13,8 @@
 | Стабильная ветка | `main` |
 | Версия API | `1.0` (контракт в `docs/CLI.md`, `docs/JSON_API.md`, схемы в `schemas/`) |
 | Upstream | `upstream/vesc_tool` @ `7bd5d0e7377a0db66b9ac73acc1580681d564a3f` (VESC Tool 8.00) |
-| Текущая фаза | MVP, локальная Git-история и машиночитаемые схемы аргументов реализованы; автоматические тесты проходят; открытые задачи требуют оборудования/Windows |
-| Задачи | 125 всего: **done — 119**, **todo — 0**, **blocked — 6** (`BUILD-008`, `CONN-009`, `CONF-003`, `TEST-005`, `TEST-010`, `TEST-015`) |
+| Текущая фаза | MVP, локальная Git-история и машиночитаемые схемы аргументов реализованы; нативная Windows-сборка MSVC и автотесты проходят; открытые задачи требуют упаковки DLL/оборудования |
+| Задачи | 126 всего: **done — 120**, **todo — 0**, **blocked — 6** (`BUILD-008`, `CONN-009`, `CONF-003`, `TEST-005`, `TEST-010`, `TEST-015`) |
 
 ## 2. Что сделано
 
@@ -24,17 +24,16 @@
 - Реализованы строгая валидация по метаданным прошивки, backup с SHA-256, auto-backup, diff, restore с проверкой UUID/прошивки, контрольное чтение, журнал изменений, `monitor`.
 - Реализована локальная офлайн Git-история (`HistoryService`, 10 команд `history`, ветки `device/<uuid>/<section>`, обязательные BEFORE/AFTER-коммиты, подробные сообщения, `EXTERNAL_CHANGE`, `history restore`). Для работы нужен `git` в `PATH`.
 - Реализованы машиночитаемые схемы аргументов CLI (`arguments` в `schema <cmd>`) и negative-тесты `PROTOCOL_ERROR`/`WRITE_FAILED`/`VERIFICATION_FAILED`.
-- Собраны: Linux-бинарник и тесты (`146 проверок, 0 ошибок`), Windows PE `build-win/bin/motor-cli.exe`.
+- Собраны: Linux-бинарник и тесты (`146 проверок, 0 ошибок`), Windows PE `build-win/bin/motor-cli.exe`; нативная Windows-сборка MSVC (`build/bin/Release/motor-cli.exe` / Ninja `build/bin/motor-cli.exe`) и PowerShell-скрипты проверены (`85 проверок, 0 ошибок`, `BUILD-010`, `KI-015` закрыт). Установлены Git 2.55, Build Tools 2022 (MSVC 14.44, SDK 10.0.26100), CMake 4.4.4, Ninja 1.13.2, Qt 6.12.0 `msvc2022_64` с Qt Serial Port.
 - Сгенерированы `schemas/` (20 JSON Schema), скрипты сборки/тестов/упаковки, обновлены все документы и память агентов, добавлены `docs/AI_GUIDE.md` и `examples/`.
 
 ## 3. Блокеры и открытые вопросы
 
-- `KI-011` (`BUILD-008`): для запуска `.exe` на чистой Windows не хватает runtime DLL — `icuuc.dll`, `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll`, `MSVCP140.dll`, `MSVCP140_1.dll`.
-- `KI-012` (`TEST-005`, `TEST-010`, `CONN-009`): нет физического контроллера/Windows-хоста; реальный USB/UART, CAN и сравнение с VESC Tool не проверены.
+- `KI-011` (`BUILD-008`): не завершена переносимая упаковка Windows с runtime DLL (`icuuc.dll`, `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll`, `MSVCP140.dll`, `MSVCP140_1.dll`); нативный `.exe` запускается при добавлении Qt `bin` в `PATH`.
+- `KI-012` (`TEST-005`, `TEST-010`, `CONN-009`): нет физического контроллера/стенда; реальный USB/UART, CAN и сравнение с VESC Tool не проверены.
 - `KI-014` (`CONF-003`): custom-конфигурация реализована, но не проверена на прошивке с `customConfigNum > 0`.
 - `KI-013`: restore нескольких секций не атомарен.
-- `KI-015`: PowerShell-скрипты на Windows не запускались.
-- `KI-017` (`TEST-015`): Git-история требует внешний `git` и не проверена на Windows/реальном контроллере.
+- `KI-017` (`TEST-015`): Git-история требует внешний `git`; сценарий на Windows-хосте и реальном контроллере не проверен.
 - `TEST-011`: приёмочный сценарий выполнен на PTY-fake; на реальном контроллере не проверялся (входит в `TEST-005`).
 
 ## 4. Ключевые решения (полностью — `.ai/DECISIONS.md`)
@@ -70,6 +69,6 @@ D-001…D-012 (базовые), D-013 (закрепление upstream и мин
 
 ## 7. Ближайший маршрут
 
-1. На Windows с DLL/git: завершить `BUILD-008` (runtime DLL), перепроверить кросс-сборку `.exe`, проверить PowerShell-скрипты (`KI-011`, `KI-015`), `TEST-015`.
+1. На Windows с установленным окружением: завершить `BUILD-008` (упаковка runtime DLL для переносимой сборки, `KI-011`), проверить `TEST-015` (Git-история на Windows-хосте, `KI-017`).
 2. С контроллером: выполнить `TEST-005`, `TEST-010`, `CONN-009`, `CONF-003` по `docs/TESTING.md` и `docs/SAFETY.md`.
 3. Без оборудования новых открытых задач нет.

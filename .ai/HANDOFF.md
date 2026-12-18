@@ -1,6 +1,6 @@
 # HANDOFF — передача работы следующему агенту
 
-> Дата передачи: 2026-12-18.
+> Дата передачи: 2026-12-19.
 > Проект: `vesc-tools-ai`. Репозиторий: `https://github.com/AsianMoscow/vesc-tools-ai` (публичный).
 > Рабочая ветка: `dev`. Стабильная ветка: `main`.
 
@@ -8,15 +8,17 @@
 
 - MVP реализован: подмодуль upstream закреплён, CLI `motor-cli` (20 команд, JSON/JSONL), адаптер, конфигурация с backup/restore/diff/журналом, диагностика и `monitor`, тесты, схемы, скрипты и документация.
 - Добавлена локальная офлайн Git-история конфигурации: `HistoryService`, 10 команд `history`, ветки `device/<uuid>/<section>`, обязательные `BEFORE`/`AFTER`-коммиты для каждого запроса к контроллеру, подробные русские сообщения, `EXTERNAL_CHANGE`, `history restore`. Требуется `git` в `PATH`.
-- Задачи: **done — 119**, **todo — 0**, **blocked — 6** (`BUILD-008`, `CONN-009`, `CONF-003`, `TEST-005`, `TEST-010`, `TEST-015`).
+- Задачи: **done — 120**, **todo — 0**, **blocked — 6** (`BUILD-008`, `CONN-009`, `CONF-003`, `TEST-005`, `TEST-010`, `TEST-015`).
 - Проверено на Linux-хосте: `scripts/test.sh` → **146 проверок, 0 ошибок**, включая PTY-интеграцию реального CLI, Git-историю, схемы аргументов и negative-сценарии. Кросс-собран `build-win/bin/motor-cli.exe` (Windows x64 PE).
-- На оборудовании и на Windows-хосте ничего не проверялось.
+- Проверено на Windows 11 (2026-12-19): нативная сборка MSVC 14.44 (Build Tools 2022, SDK 10.0.26100) + Qt 6.12.0 `msvc2022_64` с Qt Serial Port; `scripts/build.ps1` и `scripts/test.ps1` работают, `motor-cli-tests.exe` — **85 проверок, 0 ошибок**; Ninja-сборка и `ctest` проходят; `motor-cli.exe version/commands` возвращают валидный JSON. Закрыты `BUILD-010` и `KI-015`.
+- На физическом оборудовании ничего не проверялось.
 
 ## 2. Окружение текущего сервера
 
 - Локальный инструментарий (без root) в `/home/opencode/toolchain`: `llvm` (clang 18), `llvm20` (clang 20, нужен для Windows STL), `xwin` (Windows SDK 10.0.22621 + CRT), `qt-host` (Qt 6.12.0 linux_gcc_64 + qtserialport), `qt-win-tmp` (Qt 6.12.0 win64_msvc2022_64 + qtserialport), `cmake`, `tools/ninja`, `sysroot` (libstdc++-13-dev для clang 18).
 - Репозиторий перенесён в `/opt/projects/vesc-tools-ai` (владелец `opencode`); резервная исходная копия — `/opt/projects/vesc-tools-ai.root-orig` (не трогать).
 - Если окружение недоступно, следуйте `docs/BUILD.md`.
+- На Windows-хосте установлено: Git 2.55 (в `PATH`), VS Build Tools 2022 (MSVC 14.44.35207, Windows SDK 10.0.26100), CMake 4.4.4, Ninja 1.13.2, Qt 6.12.0 `msvc2022_64` + Qt Serial Port в `C:\Qt\6.12.0\msvc2022_64`. Лишние Qt 6.12.1 `mingw_64`, Qt Creator и MinGW удалены.
 
 ## 3. Как проверить
 
@@ -29,11 +31,21 @@ bash scripts/test.sh                    # Linux: сборка + 146 провер
 bash scripts/cross-build-win64.sh       # build-win/bin/motor-cli.exe
 ```
 
+```powershell
+# Windows (PowerShell; Qt bin для тестов добавляется test.ps1 автоматически)
+.\scripts\build.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"
+.\scripts\test.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"
+# либо из Developer PowerShell for VS с Ninja:
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="C:/Qt/6.12.0/msvc2022_64" -DMOTOR_CLI_BUILD_TESTS=ON
+cmake --build build
+$env:Path = "C:\Qt\6.12.0\msvc2022_64\bin;$env:Path"; ctest --test-dir build --output-on-failure
+```
+
 ## 4. Ближайшие шаги
 
-1. **`BUILD-008`** — получить отсутствующие Windows DLL (`icuuc.dll`, `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll`, `MSVCP140.dll`, `MSVCP140_1.dll`), повторить `scripts/package-win64.sh`, перепроверить кросс-сборку `.exe`, проверить `motor-cli.exe version/help/commands` на Windows; проверить `build.ps1`/`test.ps1` (`KI-011`, `KI-015`).
+1. **`BUILD-008`** — завершить переносимую Windows-сборку (`scripts/package-win64.sh`/аналог): собрать `dist/motor-cli-win64` с `Qt6Core/Network/SerialPort.dll`, `icuuc.dll` и VC++ runtime (`VCRUNTIME140*.dll`, `MSVCP140*.dll`), проверить запуск на чистой Windows; закрыть `KI-011`.
 2. **`TEST-015`** — проверить Git-историю (`init/snapshot/log/verify/restore`) на Windows-хосте с `git` и реальном контроллере; обновить `docs/GIT_HISTORY.md` и закрыть `KI-017`.
-3. На реальном контроллере с соблюдением `docs/SAFETY.md`: `TEST-005`, `TEST-010`, `CONN-009`, `CONF-003` по `docs/TESTING.md`; проверить наличие `git` на Windows-хосте и закрыть `KI-012`/`KI-014`/`KI-017`.
+3. На реальном контроллере с соблюдением `docs/SAFETY.md`: `TEST-005`, `TEST-010`, `CONN-009`, `CONF-003` по `docs/TESTING.md`; закрыть `KI-012`/`KI-014`/`KI-017`.
 4. Без оборудования новых открытых задач нет; при изменениях контракта обновлять `Schema::argumentsFor()` и перегенерировать `schemas/`.
 
 ## 5. Важные ограничения (не нарушать)

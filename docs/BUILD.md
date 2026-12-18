@@ -5,11 +5,11 @@
 | Что | Статус |
 |---|---|
 | Исходники upstream | Подключены как подмодуль, закреплён коммит `7bd5d0e7377a0db66b9ac73acc1580681d564a3f` (VESC Tool 8.00) |
-| Компилятор и Qt | Проверены: clang 20 + lld + `xwin` (Windows SDK 10.0.22621), Qt 6.12.0 `win64_msvc2022_64`, host Qt 6.12.0 `linux_gcc_64`; на Linux-хосте также clang 18 + Qt 6.12.0 `linux_gcc_64` |
+| Компилятор и Qt | Проверены: MSVC 14.44.35207 (VS Build Tools 2022, Windows SDK 10.0.26100) + Qt 6.12.0 `msvc2022_64` с Qt Serial Port; кросс-сборка clang 20 + lld + `xwin` (Windows SDK 10.0.22621) + Qt 6.12.0 `win64_msvc2022_64`; Linux-хост clang 18 + Qt 6.12.0 `linux_gcc_64` |
 | CMake и структура сборки | Готовы: `CMakeLists.txt`, `cmake/toolchain-windows-x64.cmake`, патчи в `patches/upstream/` |
-| Скрипты PowerShell | Созданы `scripts/build.ps1`, `scripts/test.ps1`; на Windows пока не запускались (см. `KI-015`) |
-| Исполняемый файл `motor-cli.exe` | Кросс-собран: `build-win/bin/motor-cli.exe` (PE32+, Windows x64), запуск на Windows не проверялся (нет Windows-хоста, `KI-012`) |
-| Проверка без GUI | На Linux-хосте: CLI и 81 автоматическая проверка проходят без GUI-плагинов; Windows `.exe` требует runtime DLL (см. раздел 6) |
+| Скрипты PowerShell | `scripts/build.ps1`, `scripts/test.ps1` проверены на Windows 11 (CMake 4.4.4, Ninja 1.13.2, Visual Studio Build Tools 2022); `KI-015` закрыт |
+| Исполняемый файл `motor-cli.exe` | Собран нативно (`build/bin/Release/motor-cli.exe` генератором Visual Studio, `build/bin/motor-cli.exe` с Ninja) и кросс-сборкой (`build-win/bin/motor-cli.exe`, PE32+); `version`/`commands` проверены на Windows |
+| Проверка без GUI | На Windows: `motor-cli-tests` — 85 проверок, 0 ошибок (Release, MSVC); на Linux: 146 проверок, 0 ошибок; GUI-плагины не требуются. Для запуска `.exe` нужны Qt DLL в `PATH` или переносимая сборка (раздел 8) |
 | Переносимая сборка | Каталог `dist/motor-cli-win64` собирается скриптом упаковки, но пока не хватает runtime DLL (`KI-011`) |
 
 ## 2. Целевая платформа и окружение
@@ -47,7 +47,9 @@ git submodule update --init --recursive
 
 ## 4. Сборка на Windows (целевой способ)
 
-Требуется Qt 6.12.0 `msvc2022_64` с модулем `qtserialport`, Visual Studio Build Tools (MSVC, Windows SDK) и CMake/Ninja.
+Требуется Qt 6.12.0 `msvc2022_64` с модулем `qtserialport`, Visual Studio Build Tools (MSVC, Windows SDK) и CMake/Ninja. Сборка проверена на Windows 11 с MSVC 14.44.35207 (Build Tools 2022), Windows SDK 10.0.26100, CMake 4.4.4 и Ninja 1.13.2.
+
+Прямые команды с `-G Ninja` нужно запускать из «Developer PowerShell for VS» или после `vcvars64.bat`, чтобы `cl.exe` был в `PATH`. Без этого CMake выбирает установленный Visual Studio generator (multi-config; артефакт — `build\bin\<Config>\motor-cli.exe`, например `build\bin\Release\motor-cli.exe`).
 
 ```powershell
 # Из корня репозитория
@@ -73,6 +75,8 @@ ctest --test-dir build --output-on-failure
 .\scripts\build.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"
 .\scripts\test.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"
 ```
+
+Скрипты не требуют предварительного `vcvars64.bat`: при чистом каталоге CMake выбирает доступный Visual Studio generator. `test.ps1` добавляет `<QtRoot>\bin` в `PATH`; для ручного запуска `motor-cli.exe` добавьте `C:\Qt\6.12.0\msvc2022_64\bin` в `PATH` или используйте переносимую сборку (`BUILD-008`).
 
 ## 5. Кросс-сборка Windows x64 на Linux (используется в текущем окружении)
 
@@ -150,6 +154,8 @@ Linux-сборка не является MVP-артефактом и испол�
 - **`git apply` не находит патч:** убедиться, что `patches/upstream/` присутствуют и `git` доступен в `PATH`; CMake пересоздаёт `build/generated/upstream` при конфигурации.
 - **Не собираются файлы upstream из-за GUI-зависимостей:** не включать GUI-файлы (`vescinterface.*`, `utility.*`, `pages/*`) в цель; расширять патчи только в `patches/upstream/` с документированием.
 - **`msvcrtd.lib` не найден при кросс-сборке:** использовать `-DCMAKE_TRY_COMPILE_CONFIGURATION=Release`.
+- **`cl: error D8021` с `-Wno-*` или `-Wl,...`:** использован GCC/Clang-флаг при сборке MSVC; флаги в `CMakeLists.txt` обёрнуты в `NOT MSVC` (см. `D-020`).
+- **PowerShell-скрипт прерывается на предупреждении нативного инструмента:** обновить скрипты (в `scripts/build.ps1`/`test.ps1` предупреждения stderr не считаются ошибкой, проверяется `$LASTEXITCODE`).
 - **Отсутствуют DLL при запуске `.exe`:** использовать переносимую сборку или добавить каталог Qt `bin` в `PATH`; на чистой Windows также нужны VC++ Redistributable и ICU DLL (см. `KI-011`).
 
 ## 10. Связанные документы и задачи

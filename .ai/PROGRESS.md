@@ -4,6 +4,25 @@
 
 ---
 
+## 2026-12-19 — BUILD-010: нативная Windows-сборка MSVC и PowerShell-скрипты
+
+**Задачи:** `BUILD-010` — выполнена; закрыта `KI-015`. Итого: done 120, todo 0, blocked 6 (всего 126).
+
+**Что сделано:**
+- Установлено Windows-окружение: Git 2.55.0 (уже в `PATH`), Visual Studio Build Tools 2022 17.14 (MSVC 14.44.35207, Windows SDK 10.0.26100), CMake 4.4.4, Ninja 1.13.2, Qt 6.12.0 `msvc2022_64` с Qt Serial Port (`C:\Qt\6.12.0\msvc2022_64`); ошибочно установленные Qt 6.12.1 `mingw_64`, Qt Creator и MinGW удалены через `MaintenanceTool`.
+- `CMakeLists.txt`: GCC/Clang-флаги `-Wno-deprecated-declarations -Wno-unused-parameter` применяются только при `NOT MSVC`; `-Wl,/subsystem:console` — только при `WIN32 AND NOT MSVC`.
+- `scripts/build.ps1`, `scripts/test.ps1`: предупреждения нативных инструментов в stderr больше не прерывают сборку (`$ErrorActionPreference = "Continue"` перед вызовами, проверка `$LASTEXITCODE`); `test.ps1` добавляет `<QtRoot>\bin` в `PATH` для запуска тестов.
+- Обновлены `docs/BUILD.md`, `docs/TESTING.md`, `docs/ARCHITECTURE.md`, `.ai/*`; добавлено решение `D-020`.
+
+**Как проверено:**
+- `scripts\build.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"` (Windows PowerShell 5.1, генератор Visual Studio 18 2026) — код выхода 0, артефакт `build/bin/Release/motor-cli.exe`.
+- `scripts\test.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"` — код выхода 0, `ctest`: 1/1 passed; `motor-cli-tests.exe` — `checks=85 failures=0`.
+- Ninja-сборка из окружения `vcvars64.bat` (`build-ninja`, Release) — успешна; `ctest` с Qt `bin` в `PATH` — 1/1 passed; `motor-cli.exe version --compact` и `commands --compact` возвращают валидный JSON (`platform: windows-x64`).
+
+**Что не сделано:** `BUILD-008` (переносимая упаковка с runtime DLL), `CONN-009`, `CONF-003`, `TEST-005`, `TEST-010`, `TEST-015` — по-прежнему требуют упаковки DLL и/или физического контроллера.
+
+---
+
 ## 2026-12-18 — AI-003, negative-тесты и приёмочный сценарий AI-агента
 
 **Задачи:** `AI-003`, `TEST-011` — выполнены; расширены negative-тесты (`PROTOCOL_ERROR`, `VERIFICATION_FAILED` через CLI/fake-транспорт, `WRITE_FAILED` в `DeviceSession`). Итого: done 119, todo 0, blocked 6.

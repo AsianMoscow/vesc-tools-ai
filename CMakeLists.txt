@@ -115,7 +115,7 @@ target_compile_definitions(motor_cli_upstream PUBLIC
     VT_VERSION=8.00
     VT_CONFIG_VERSION=4
 )
-if(WIN32)
+if(NOT MSVC)
     target_compile_options(motor_cli_upstream PRIVATE -Wno-deprecated-declarations -Wno-unused-parameter)
 endif()
 
@@ -144,7 +144,7 @@ target_compile_definitions(motor-cli PRIVATE
 if(NOT MOTOR_CLI_UPSTREAM_COMMIT STREQUAL "")
     target_compile_definitions(motor-cli PRIVATE MOTOR_CLI_UPSTREAM_COMMIT="${MOTOR_CLI_UPSTREAM_COMMIT}")
 endif()
-if(WIN32)
+if(WIN32 AND NOT MSVC)
     target_link_options(motor-cli PRIVATE -Wl,/subsystem:console)
 endif()
 set_target_properties(motor-cli PROPERTIES
