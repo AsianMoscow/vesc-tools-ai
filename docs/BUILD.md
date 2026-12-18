@@ -2,32 +2,28 @@
 
 ## 1. Статус
 
-Сборка ещё не настроена и не проверялась. На момент первичной публикации в репозитории нет исходников, `CMakeLists.txt` и скриптов сборки. Этот документ описывает целевой процесс; фактические команды, версии инструментов и список модулей уточняются в задачах `SRC-*`, `ARCH-*`, `BUILD-001`…`BUILD-008`.
-
 | Что | Статус |
 |---|---|
-| Исходники upstream | Не подключены (`SRC-001`) |
-| Компилятор и Qt | Не проверялись (`BUILD-001`, `BUILD-002`) |
-| CMake и структура сборки | Не созданы (`BUILD-003`, `BUILD-004`) |
-| Скрипты PowerShell | Не созданы (`BUILD-005`) |
-| Исполняемый файл `motor-cli.exe` | Не собран (`BUILD-006`) |
-| Проверка запуска без GUI | Не выполнялась (`BUILD-007`) |
-| Переносимая сборка | Не готовилась (`BUILD-008`) |
+| Исходники upstream | Подключены как подмодуль, закреплён коммит `7bd5d0e7377a0db66b9ac73acc1580681d564a3f` (VESC Tool 8.00) |
+| Компилятор и Qt | Проверены: clang 20 + lld + `xwin` (Windows SDK 10.0.22621), Qt 6.12.0 `win64_msvc2022_64`, host Qt 6.12.0 `linux_gcc_64`; на Linux-хосте также clang 18 + Qt 6.12.0 `linux_gcc_64` |
+| CMake и структура сборки | Готовы: `CMakeLists.txt`, `cmake/toolchain-windows-x64.cmake`, патчи в `patches/upstream/` |
+| Скрипты PowerShell | Созданы `scripts/build.ps1`, `scripts/test.ps1`; на Windows пока не запускались (см. `KI-015`) |
+| Исполняемый файл `motor-cli.exe` | Кросс-собран: `build-win/bin/motor-cli.exe` (PE32+, Windows x64), запуск на Windows не проверялся (нет Windows-хоста, `KI-012`) |
+| Проверка без GUI | На Linux-хосте: CLI и 81 автоматическая проверка проходят без GUI-плагинов; Windows `.exe` требует runtime DLL (см. раздел 6) |
+| Переносимая сборка | Каталог `dist/motor-cli-win64` собирается скриптом упаковки, но пока не хватает runtime DLL (`KI-011`) |
 
 ## 2. Целевая платформа и окружение
 
 - **Целевая ОС MVP:** Windows x64.
-- **Язык:** C++ (стандарт — по требованиям upstream, уточнить в `ARCH-001`/`BUILD-003`).
-- **Фреймворк:** Qt; минимальный набор модулей без GUI. Ориентировочно: ядро Qt, работа с последовательным портом, XML/IO и вспомогательные модули, реально требуемые выбранными файлами upstream. Точный перечень и минимальная версия Qt определяются в `BUILD-002`/`SRC-005`; не фиксируйте версию «на глаз».
-- **Компилятор:** MSVC (Visual Studio Build Tools) или совместимый инструментарий, поддерживаемый выбранной версией Qt; проверить в `BUILD-001`.
-- **Система сборки нашего CLI:** CMake (предварительное решение; подтверждается в `BUILD-003`). Если интеграция с upstream потребует qmake/иного подхода, решение фиксируется в `.ai/DECISIONS.md`.
+- **Язык:** C++17.
+- **Qt:** Qt 6.12.0, модули `Core`, `Network`, `SerialPort` (без `Gui`, `Widgets`, `Quick`, `Qml`). Для Windows используется пакет `msvc2022_64`; host-инструменты `moc`/`rcc`/`uic`/`qmake` — из `linux_gcc_64` (при кросс-сборке) или из установленного Windows Qt.
+- **Компилятор Windows:** MSVC из Visual Studio Build Tools (нативная сборка) либо clang 20 + lld + `xwin` (кросс-сборка с Linux).
+- **Система сборки:** CMake ≥3.24, генератор Ninja (или Visual Studio / Ninja на Windows).
 - **Git:** обязателен, с поддержкой подмодулей.
 
-Если сервер разработки работает не под Windows, агент не меняет целевую платформу самостоятельно: фиксирует блокер в `.ai/KNOWN_ISSUES.md` и запрашивает решение владельца. Кросс-компиляция и Linux-сборка не входят в MVP.
+> **Отклонение окружения:** сервер разработки работает под Linux, без прав root и без Windows/MSVC. Владелец разрешил действовать автономно и откладывать блокеры в задачи. Целевая платформа остаётся Windows x64; кросс-сборка используется для получения и проверки `.exe`, а Linux-сборка — для автоматических тестов. Решение зафиксировано в `D-014`.
 
 ## 3. Получение исходников
-
-После добавления подмодуля (`SRC-001`):
 
 ```bash
 git clone --recurse-submodules https://github.com/AsianMoscow/vesc-tools-ai.git
@@ -42,37 +38,85 @@ git submodule update --init --recursive
 git submodule update --init --recursive
 ```
 
-Оригинальный VESC Tool находится в `upstream/vesc_tool` и не редактируется. Полная сборка GUI VESC Tool не является целью; для CLI компилируется только необходимое подмножество upstream (решение и список — в `ARCH-005`/`BUILD-003`).
+Оригинальный VESC Tool находится в `upstream/vesc_tool` и **не редактируется**. CMake копирует необходимые файлы в `build/generated/upstream` и применяет к ним патчи из `patches/upstream/` (см. `docs/UPSTREAM.md`). Для применения патчей в `PATH` должен быть `git`.
 
-## 4. Целевые команды сборки (уточняются в `BUILD-003`/`BUILD-004`)
+## 4. Сборка на Windows (целевой способ)
 
-Ориентировочный сценарий после появления `CMakeLists.txt`:
+Требуется Qt 6.12.0 `msvc2022_64` с модулем `qtserialport`, Visual Studio Build Tools (MSVC, Windows SDK) и CMake/Ninja.
 
 ```powershell
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="C:/Qt/<версия>/msvc2022_64"
-cmake --build build --config Release
-ctest --test-dir build -C Release --output-on-failure
+# Из корня репозитория
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release `
+  -DCMAKE_PREFIX_PATH="C:/Qt/6.12.0/msvc2022_64" `
+  -DMOTOR_CLI_BUILD_TESTS=ON
+cmake --build build
+ctest --test-dir build --output-on-failure
 ```
 
-- `CMAKE_PREFIX_PATH` — путь к установленному Qt (конкретная версия/каталог определяются в `BUILD-002`).
-- Для многоконфигурационного генератора Visual Studio конфигурация задаётся `--config Release`/`Debug`.
-- Ожидаемый артефакт: `build/Release/motor-cli.exe` (фактический путь фиксируется по итогам `BUILD-006`).
+Артефакт: `build/bin/motor-cli.exe` (CMake задаёт `RUNTIME_OUTPUT_DIRECTORY` = `bin`).
 
-Скрипты-обёртки (будут созданы в `BUILD-005`):
+Обёртки:
 
 | Скрипт | Назначение |
 |---|---|
-| `scripts/build.ps1` | Настройка и сборка (`-Config Debug|Release`) |
-| `scripts/test.ps1` | Запуск тестов, включая контрактные проверки JSON |
+| `scripts/build.ps1` | Настройка и сборка (`-QtRoot <path>`, `-Config Release|Debug`, `-BuildDir build`) |
+| `scripts/test.ps1` | Сборка и запуск `motor-cli-tests` |
 
-## 5. Проверка результата
-
-После `BUILD-006`:
+Пример:
 
 ```powershell
-.\build\Release\motor-cli.exe version
-.\build\Release\motor-cli.exe --help
-.\build\Release\motor-cli.exe commands --compact
+.\scripts\build.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"
+.\scripts\test.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"
+```
+
+## 5. Кросс-сборка Windows x64 на Linux (используется в текущем окружении)
+
+Инструменты устанавливаются локально (без root) в `/home/opencode/toolchain`:
+
+- `llvm20` — clang 20, lld, `llvm-ar`, `llvm-rc` (clang 18 не проходит проверки STL из `xwin`);
+- `xwin` — MSVC CRT и Windows SDK 10.0.22621 (`xwin --accept-license splat`);
+- `qt-host` — Qt 6.12.0 `linux_gcc_64` (host-инструменты);
+- `qt-win-tmp` — Qt 6.12.0 `win64_msvc2022_64` + `qtserialport` (распакованы вручную из архивов Qt);
+- `cmake`, `tools/ninja`.
+
+Команда (или `bash scripts/cross-build-win64.sh`):
+
+```bash
+TOOLCHAIN_ROOT=/home/opencode/toolchain \
+cmake -S . -B build-win -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-windows-x64.cmake \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TRY_COMPILE_CONFIGURATION=Release \
+  -DMOTOR_CLI_BUILD_TESTS=OFF \
+  -DCMAKE_PREFIX_PATH=/home/opencode/toolchain/qt-win-tmp \
+  -DQT_HOST_PATH=/home/opencode/toolchain/qt-host/6.12.0/gcc_64 \
+  -DCMAKE_MAKE_PROGRAM=/home/opencode/toolchain/tools/ninja
+cmake --build build-win -j2
+```
+
+Результат: `build-win/bin/motor-cli.exe` (PE32+). Важно: `CMAKE_TRY_COMPILE_CONFIGURATION=Release` обязателен, так как debug-библиотеки CRT (`msvcrtd.lib`) в `xwin` отсутствуют.
+
+## 6. Сборка и тесты на Linux-хосте (для проверки логики)
+
+```bash
+bash scripts/test.sh
+```
+
+Скрипт настраивает `build-linux` с clang 18, Qt 6.12.0 `linux_gcc_64`, включает тесты, собирает и запускает `build-linux/motor-cli-tests` (81 проверка, включая PTY-интеграцию CLI). Для запуска бинарника вручную:
+
+```bash
+LD_LIBRARY_PATH=/home/opencode/toolchain/qt-host/6.12.0/gcc_64/lib \
+  ./build-linux/bin/motor-cli version
+```
+
+Linux-сборка не является MVP-артефактом и используется только для тестирования; поле `platform` в `version` на Linux равно `linux-x64`.
+
+## 7. Проверка результата
+
+```powershell
+.\build\bin\motor-cli.exe version
+.\build\bin\motor-cli.exe --help
+.\build\bin\motor-cli.exe commands --compact
 ```
 
 Критерии:
@@ -80,31 +124,32 @@ ctest --test-dir build -C Release --output-on-failure
 - процесс запускается без графической сессии и не требует `QtWidgets`/`QtQuick`/QML;
 - `version` и `commands` возвращают валидный JSON по `docs/JSON_API.md`;
 - ошибки не приводят к падению/зависанию;
-- зависимости времени выполнения (Qt DLL, плагины, CRT) перечислены для `BUILD-008`.
+- зависимости времени выполнения (Qt DLL, CRT, ICU) собраны в переносимом каталоге.
 
-## 6. Переносимая сборка (`BUILD-008`)
+## 8. Переносимая сборка (`BUILD-008`)
 
-Целевой результат — каталог/архив, содержащий:
+Скрипт `bash scripts/package-win64.sh` (можно задать `EXTRA_DLL_DIR`) собирает `dist/motor-cli-win64`:
 
 - `motor-cli.exe`;
-- необходимые Qt DLL и плагины (например, `platforms`/`styles` не нужны без GUI; конкретный список — по фактическим зависимостям);
-- CRT/распространяемые компоненты, если требуются;
-- `LICENSE`, уведомления об авторских правах и ссылку на исходный код;
-- при необходимости — `README` с версией и контрольными суммами.
+- `Qt6Core.dll`, `Qt6Network.dll`, `Qt6SerialPort.dll` (из Qt `bin`);
+- `LICENSE`, `NOTICES.md`;
+- при наличии — CRT/ICU DLL.
+
+**Текущий блокер (`KI-011`):** в окружении отсутствуют `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll`, `MSVCP140.dll`, `MSVCP140_1.dll`, `icuuc.dll`. Скрипт создаёт `MISSING_RUNTIME.txt` и завершается с ошибкой. Нужно добавить эти DLL из Visual C++ Redistributable / Qt и повторить упаковку на Windows.
 
 Перед публикацией бинарной сборки проверить ограничения товарного знака (`docs/UPSTREAM.md`); не публиковать сборку как официальный VESC Tool.
 
-## 7. Частые проблемы (будут дополняться)
+## 9. Частые проблемы
 
-- **Qt не найден:** проверить `CMAKE_PREFIX_PATH` и разрядность (x64).
-- **Не собираются файлы upstream из-за GUI-зависимостей:** исключить их из цели CLI и вынести необходимое в адаптер (`SRC-005`, `ARCH-005`); не редактировать upstream.
-- **Не найдены заголовки/подмодули:** выполнить `git submodule update --init --recursive`.
-- **Отсутствуют DLL при запуске:** использовать переносимую сборку `BUILD-008` или добавить каталог Qt `bin` в `PATH` для отладки.
-- **Недостаточно прав/нет компилятора:** зафиксировать в `.ai/KNOWN_ISSUES.md`, не обходить ограничения небезопасными способами.
+- **Qt не найден:** проверить `CMAKE_PREFIX_PATH`, `QT_HOST_PATH` (при кросс-сборке) и разрядность x64.
+- **`git apply` не находит патч:** убедиться, что `patches/upstream/` присутствуют и `git` доступен в `PATH`; CMake пересоздаёт `build/generated/upstream` при конфигурации.
+- **Не собираются файлы upstream из-за GUI-зависимостей:** не включать GUI-файлы (`vescinterface.*`, `utility.*`, `pages/*`) в цель; расширять патчи только в `patches/upstream/` с документированием.
+- **`msvcrtd.lib` не найден при кросс-сборке:** использовать `-DCMAKE_TRY_COMPILE_CONFIGURATION=Release`.
+- **Отсутствуют DLL при запуске `.exe`:** использовать переносимую сборку или добавить каталог Qt `bin` в `PATH`; на чистой Windows также нужны VC++ Redistributable и ICU DLL (см. `KI-011`).
 
-## 8. Связанные документы и задачи
+## 10. Связанные документы и задачи
 
-- `docs/UPSTREAM.md` — подмодуль и закреплённый коммит.
-- `docs/ARCHITECTURE.md` — интеграция с upstream.
-- `docs/TESTING.md` — тесты.
-- `.ai/TASKS.md` — `SRC-001`…`SRC-008`, `ARCH-001`…`ARCH-006`, `BUILD-001`…`BUILD-008`.
+- `docs/UPSTREAM.md` — подмодуль, патчи и закреплённый коммит.
+- `docs/ARCHITECTURE.md` — интеграция с upstream и состав модулей.
+- `docs/TESTING.md` — автоматические тесты и матрица проверок.
+- `.ai/TASKS.md` — `SRC-*`, `ARCH-*`, `BUILD-*`.

@@ -1,0 +1,120 @@
+--- a/configparam.h
++++ b/configparam.h
+@@ -20,7 +20,6 @@
+ #ifndef CONFIGPARAM_H
+ #define CONFIGPARAM_H
+ 
+-#include <QImage>
+ #include <QObject>
+ #include "datatypes.h"
+ 
+--- a/configparams.h
++++ b/configparams.h
+@@ -28,6 +28,8 @@
+ #include "configparam.h"
+ #include "vbytearray.h"
+ 
++class QWidget;
++
+ class ConfigParams : public QObject
+ {
+     Q_OBJECT
+@@ -87,7 +89,6 @@
+     void confirmWrite();
+     void setParamOrder(const QStringList &order);
+ 
+-    QWidget *getEditor(const QString &name, QWidget *parent = nullptr);
+ 
+     void getParamSerial(VByteArray &vb, const QString &name);
+     void setParamSerial(VByteArray &vb, const QString &name, QObject *src = nullptr);
+--- a/configparams.cpp
++++ b/configparams.cpp
+@@ -19,12 +19,6 @@
+ 
+ #include "configparams.h"
+ #include <QDebug>
+-#include "widgets/parameditdouble.h"
+-#include "widgets/parameditint.h"
+-#include "widgets/parameditstring.h"
+-#include "widgets/parameditenum.h"
+-#include "widgets/parameditbool.h"
+-#include "widgets/parameditbitfield.h"
+ #include <QFile>
+ #include <QFileInfo>
+ #include <QBuffer>
+@@ -704,75 +698,6 @@
+     mParamList = order;
+ }
+ 
+-QWidget *ConfigParams::getEditor(const QString &name, QWidget *parent)
+-{
+-    QWidget *retVal = 0;
+-
+-    if (mParams.contains(name)) {
+-        ConfigParam &p = mParams[name];
+-
+-        switch (p.type) {
+-        case CFG_T_DOUBLE: {
+-            ParamEditDouble *edit = new ParamEditDouble(parent);
+-            edit->setName(name);
+-            edit->setSuffix(p.suffix);
+-            edit->setDecimals(p.editorDecimalsDouble);
+-            edit->setShowAsPercentage(p.editAsPercentage);
+-            edit->showDisplay(p.showDisplay);
+-            edit->setConfig(this);
+-            retVal = edit;
+-        } break;
+-
+-        case CFG_T_INT: {
+-            ParamEditInt *edit = new ParamEditInt(parent);
+-            edit->setName(name);
+-            edit->setSuffix(p.suffix);
+-            edit->setShowAsPercentage(p.editAsPercentage);
+-            edit->showDisplay(p.showDisplay);
+-            edit->setConfig(this);
+-            retVal = edit;
+-        } break;
+-
+-        case CFG_T_QSTRING: {
+-            ParamEditString *edit = new ParamEditString(parent);
+-            edit->setName(name);
+-            edit->setConfig(this);
+-            retVal = edit;
+-        } break;
+-
+-        case CFG_T_ENUM: {
+-            ParamEditEnum *edit = new ParamEditEnum(parent);
+-            edit->setName(name);
+-            edit->setConfig(this);
+-            retVal = edit;
+-        } break;
+-
+-        case CFG_T_BOOL: {
+-            ParamEditBool *edit = new ParamEditBool(parent);
+-            edit->setName(name);
+-            edit->setConfig(this);
+-            retVal = edit;
+-        } break;
+-
+-        case CFG_T_BITFIELD: {
+-            ParamEditBitfield *edit = new ParamEditBitfield(parent);
+-            edit->setName(name);
+-            edit->setConfig(this);
+-            retVal = edit;
+-        } break;
+-
+-        default:
+-            qWarning() << "no editor for" << name << "could be created";
+-            break;
+-        }
+-
+-    } else {
+-        qWarning() << name << "not found";
+-    }
+-
+-    return retVal;
+-}
+-
+ void ConfigParams::getParamSerial(VByteArray &vb, const QString &name)
+ {
+     if (mParams.contains(name)) {

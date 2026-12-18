@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "api_version": {
+      "const": "1.0"
+    },
+    "command": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "error": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": true,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "details": {
+          "type": "object"
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "retryable"
+      ],
+      "title": "error",
+      "type": "object"
+    },
+    "ok": {
+      "const": false
+    }
+  },
+  "required": [
+    "ok",
+    "api_version",
+    "command",
+    "error"
+  ],
+  "title": "motor-cli error envelope",
+  "type": "object"
+}

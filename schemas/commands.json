@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "commands": {
+      "items": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": true,
+        "properties": {
+          "mutating": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "requires_device": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "summary",
+          "requires_device",
+          "mutating"
+        ],
+        "title": "command",
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "commands"
+  ],
+  "title": "commands data",
+  "type": "object"
+}

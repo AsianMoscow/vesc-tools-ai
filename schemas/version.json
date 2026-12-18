@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "name": {
+      "const": "motor-cli"
+    },
+    "platform": {
+      "type": "string"
+    },
+    "upstream_commit": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "version": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "version",
+    "upstream_commit",
+    "platform"
+  ],
+  "title": "version data",
+  "type": "object"
+}

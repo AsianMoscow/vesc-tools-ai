@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "api_version": {
+      "const": "1.0"
+    },
+    "command": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object"
+    },
+    "ok": {
+      "const": true
+    },
+    "timestamp": {
+      "type": "string"
+    },
+    "warnings": {
+      "type": "array"
+    }
+  },
+  "required": [
+    "ok",
+    "api_version",
+    "command",
+    "data"
+  ],
+  "title": "motor-cli success envelope",
+  "type": "object"
+}

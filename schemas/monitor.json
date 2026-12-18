@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "api_version": {
+      "const": "1.0"
+    },
+    "command": {
+      "const": "monitor"
+    },
+    "data": {
+      "type": "object"
+    },
+    "error": {
+      "type": "object"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "timestamp": {
+      "type": "string"
+    },
+    "type": {
+      "enum": [
+        "sample",
+        "end",
+        "error"
+      ]
+    }
+  },
+  "required": [
+    "ok",
+    "api_version",
+    "command",
+    "type"
+  ],
+  "title": "monitor JSONL line",
+  "type": "object"
+}

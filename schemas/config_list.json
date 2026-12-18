@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "parameters": {
+      "type": "array"
+    },
+    "section": {
+      "type": "string"
+    }
+  },
+  "title": "config list data",
+  "type": "object"
+}

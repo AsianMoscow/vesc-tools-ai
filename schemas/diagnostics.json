@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "device": {
+      "$ref": "#/$defs/info"
+    },
+    "fault": {
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/status"
+    }
+  },
+  "required": [
+    "device",
+    "status",
+    "fault"
+  ],
+  "title": "diagnostics data",
+  "type": "object"
+}

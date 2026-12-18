@@ -13,9 +13,21 @@
 
 ## 2. Текущее состояние в нашем проекте
 
-- Оригинальные исходники **ещё не подключены**: на момент первичной публикации репозиторий содержит только документацию и план.
-- При планировании (2026-12-18) выполнялась только проверка доступности через `git ls-remote`; тогда `HEAD` ветки `master` указывал на коммит `7bd5d0e7377a0db66b9ac73acc1580681d564a3f`. Это **не** закреплённая версия; при выполнении `SRC-001` необходимо получить актуальный `HEAD`, зафиксировать фактический хеш в этом документе и в подмодуле.
-- Каталог `upstream/vesc_tool` появится после `SRC-001`.
+- Оригинальные исходники подключены как Git-подмодуль `upstream/vesc_tool` (задача `SRC-001`).
+- Закреплённый коммит: `7bd5d0e7377a0db66b9ac73acc1580681d564a3f` (ветка `master`, дата коммита 2026-12-18, `VT_VERSION=8.00`).
+- Собственных подмодулей upstream нет (`git -C upstream/vesc_tool submodule status` пуст).
+- Для CLI используются только не-GUI компоненты upstream: `packet.*`, `vbytearray.*`, `commands.*`, `configparam.*`, `configparams.*`, `datatypes.h`, `tcphub.h`, `lzokay`, XML-метаданные `res/config/*` (без иконок и прочих ресурсов). GUI-зависимости отключены патчами из `patches/upstream/` (см. раздел 2.1), которые применяются к копиям в сборочном каталоге; сам подмодуль не изменяется.
+
+### 2.1. Патчи к upstream
+
+Патчи хранятся в `patches/upstream/` и применяются CMake к копиям исходников в `build/generated/upstream` (не к файлам подмодуля):
+
+| Патч | Файлы | Причина |
+|---|---|---|
+| `0001-decouple-configparams-from-gui.patch` | `configparams.h`, `configparams.cpp`, `configparam.h` | Убрать `getEditor()`, `QImage` и включения виджетов `paramedit*`, чтобы использовать `ConfigParams` без `QtWidgets`. |
+| `0002-decouple-datatypes-icon-from-theme.patch` | `datatypes.cpp` | Убрать зависимость `VescPackage::iconSrc()` от GUI-темы `Utility`; метод не используется CLI. |
+
+Патчи не меняют протокол, формат XML и поведение сериализации конфигурации. При обновлении upstream их нужно перепроверить и при необходимости пересоздать.
 
 ## 3. Правила работы с upstream
 
@@ -71,7 +83,7 @@ git commit -m "chore: add upstream VESC Tool as submodule"
 
 | Дата | Коммит upstream | Кто/задача | Примечание |
 |---|---|---|---|
-| — | не закреплён | — | Ожидает `SRC-001` |
+| 2026-12-18 | `7bd5d0e7377a0db66b9ac73acc1580681d564a3f` | `SRC-001`…`SRC-003` | VESC Tool 8.00, ветка `master`; собственных подмодулей нет |
 
 ## 7. Лицензия и товарные знаки
 
@@ -83,7 +95,7 @@ git commit -m "chore: add upstream VESC Tool as submodule"
 - Название репозитория `vesc-tools-ai` выбрано владельцем; перед публикацией бинарных сборок необходимо проверить соблюдение политики товарного знака и при необходимости переименовать продукт/репозиторий. Это не является юридической консультацией.
 - В разделе «О программе»/README следует указать: основано на VESC® Tool, авторские права Benjamin Vedder и участников, ссылку на исходный репозиторий и хеш upstream, лицензию GPL и отказ от гарантий, а также отсутствие аффилированности с VESC Project.
 
-## 8. Полезные ориентиры в исходниках (уточнить при `SRC-004`)
+## 8. Полезные ориентиры в исходниках
 
 | Область | Ожидаемые файлы/каталоги upstream |
 |---|---|
@@ -93,7 +105,9 @@ git commit -m "chore: add upstream VESC Tool as submodule"
 | Конфигурация | `configparams.*`, XML-описания |
 | Типы данных | `datatypes.*` |
 | Утилиты | `utility.*` |
-| Виртуальное устройство/тесты | `virtualvesc.*` и связанные файлы |
+| Виртуальное устройство/тесты | `virtualvesc.*` и связанные файлы (GUI-зависимы, в CLI не включены) |
+| Метаданные прошивок | `res/config/<major.minor>/parameters_mcconf.xml`, `parameters_appconf.xml`, `info.xml` |
+| Сборка upstream | `vesc_tool.pro`, `install_win64_toolchain.sh`, `build_win64.sh` |
 | Существующий CLI в `main.cpp` | аргументы `--getMcConf`, `--setMcConf`, `--getAppConf`, `--setAppConf`, `--getCustomConf`, `--setCustomConf`, `--vescPort`, `--canFwd`, `--queryDeviceFwParams`, `--bridgeAppData` и др. |
 
 Существующие CLI-аргументы upstream — полезный источник понимания поведения, но наш контракт (`docs/CLI.md`) самостоятелен и должен возвращать JSON.

@@ -1,0 +1,3 @@
+[submodule "upstream/vesc_tool"]
+	path = upstream/vesc_tool
+	url = https://github.com/vedderb/vesc_tool.git

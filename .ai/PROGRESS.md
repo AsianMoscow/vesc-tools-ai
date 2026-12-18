@@ -4,6 +4,36 @@
 
 ---
 
+## 2026-12-18 — Подключение upstream, MVP CLI, сборка и автоматические тесты
+
+**Задачи:** `SRC-001`…`SRC-008`, `ARCH-001`…`ARCH-006`, `BUILD-001`…`BUILD-007` — выполнены; `CLI-001`…`CLI-009`, `CONN-001`…`CONN-008`, `CONN-010`, `DIAG-001`…`DIAG-012`, `CONF-001`, `CONF-002`, `CONF-004`…`CONF-012`, `WRITE-001`…`WRITE-011`, `AI-001`, `AI-002`, `AI-004`…`AI-010`, `TEST-001`…`TEST-004`, `TEST-006`…`TEST-009` — выполнены. `BUILD-008`, `CONN-009`, `CONF-003`, `TEST-005`, `TEST-010` — blocked; `AI-003`, `TEST-011` — todo. Итого: done 98, todo 2, blocked 5.
+
+**Что сделано:**
+
+- Установлено локальное сборочное окружение (без root): clang 18/20, lld, CMake 3.31.6, Ninja, Qt 6.12.0 host `linux_gcc_64` + `qtserialport`, Qt 6.12.0 `win64_msvc2022_64` + `qtserialport`, `xwin` с Windows SDK 10.0.22621 и MSVC CRT.
+- `upstream/vesc_tool` добавлен как подмодуль и закреплён на коммите `7bd5d0e7377a0db66b9ac73acc1580681d564a3f` (VESC Tool 8.00); подмодуль не редактировался.
+- Созданы `CMakeLists.txt`, `cmake/toolchain-windows-x64.cmake`, патчи `patches/upstream/0001-...patch` и `0002-...patch` (применяются CMake к копии исходников), `shim/utility.h`.
+- Реализованы `src/main.cpp`, `src/core/{Error,Json,Schema}`, `src/transport/{Transport,SerialTransport}`, `src/upstream_adapter/{DeviceSession,UpstreamShims}`, `src/configuration/ConfigService`, `src/cli/App`: 20 команд контракта (`version`, `help`, `commands`, `capabilities`, `schema`, `ports`, `scan`, `info`, `can scan`, `status`, `faults`, `diagnostics`, `monitor`, `config get/list/describe/set/backup/diff/restore`), JSON-конверты и коды выхода, `--compact`, `--fields`, `--output`, `--dry-run`/`--apply`, строгая валидация, auto-backup с SHA-256, контрольное чтение, журнал `changes.jsonl`, монитор JSONL, CAN forwarding/scan.
+- Созданы `scripts/build.sh`, `test.sh`, `cross-build-win64.sh`, `build.ps1`, `test.ps1`, `package-win64.sh`; сгенерированы 20 JSON Schema в `schemas/` + `schemas/README.md`.
+- Обновлены `docs/UPSTREAM.md`, `docs/ARCHITECTURE.md`, `docs/BUILD.md`, `docs/PROTOCOL.md`, `docs/JSON_API.md`, `docs/CONFIGURATION.md`, `docs/TESTING.md`; добавлены `docs/AI_GUIDE.md`, `examples/*`.
+- Зафиксированы решения `D-013`…`D-017` и известные проблемы `KI-001`…`KI-016`.
+
+**Как проверено:**
+
+- Linux-сборка (`scripts/test.sh`, clang 18 + Qt 6.12.0 host): успешно; `motor-cli-tests` — **85 проверок, 0 ошибок** (JSON/схемы, валидация/XML, backup/SHA, fake-протокол, таймаут, обрыв при ожидании/записи, PTY-интеграция реального CLI: status/info/config get/list/set dry-run+apply/backup/diff/restore/monitor/missing params-file).
+- Кросс-сборка Windows x64 (clang 20 + lld + xwin + Qt 6.12.0 win64 + host Qt): успешно; `build-win/bin/motor-cli.exe` — PE32+ (~3.0 MB).
+- Офлайн-дым CLI: `version`, `commands`, `schema`, ошибки аргументов/секций, `ports`; вывод — валидный JSON, коды выхода соответствуют контракту.
+- Упаковка `scripts/package-win64.sh`: создан `dist/motor-cli-win64` с exe, LICENSE, NOTICES, Qt6Core/Network/SerialPort DLL; зафиксирована нехватка runtime DLL (`KI-011`).
+
+**Что не сделано / заблокировано:**
+
+- `BUILD-008`: переносимая сборка не завершена — отсутствуют `icuuc.dll`, `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll`, `MSVCP140.dll`, `MSVCP140_1.dll` (`KI-011`).
+- `TEST-005`, `TEST-010`, `CONN-009`, `CONF-003`: нет физического контроллера/CAN-стенда и Windows-хоста для запуска `.exe` (`KI-012`, `KI-014`).
+- `AI-003`: отдельная JSON Schema аргументов CLI не выделена (`KI-016`); `TEST-011`: приёмочный сценарий через AI-агента не выполнялся.
+- Нативная Windows-сборка PowerShell-скриптами не проверялась (`KI-015`); restore нескольких секций не атомарен (`KI-013`).
+
+---
+
 ## 2026-12-18 — Первичная публикация репозитория и документации
 
 **Задачи:** `INIT-001`…`INIT-008` — выполнены.

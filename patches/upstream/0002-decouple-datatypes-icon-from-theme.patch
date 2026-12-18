@@ -1,0 +1,39 @@
+--- a/datatypes.cpp
++++ b/datatypes.cpp
+@@ -19,34 +19,12 @@
+ 
+ 
+ #include "datatypes.h"
+-#include "utility.h"
+ 
+ #include <QByteArray>
+ #include <QString>
+ 
+ QString VescPackage::iconSrc()
+ {
+-    const QByteArray &rawBytes = Utility::isDarkMode() ? icon : iconLight;
+-
+-    if (!rawBytes.isEmpty()) {
+-        QByteArray mime = "image/*"; // Wildcard fallback
+-
+-        if (rawBytes.startsWith("\xFF\xD8\xFF")) {
+-            mime = "image/jpeg";
+-        } else if (rawBytes.startsWith("\x89PNG\r\n\x1A\n")) {
+-            mime = "image/png";
+-        } else if (rawBytes.startsWith("GIF87a") || rawBytes.startsWith("GIF89a")) {
+-            mime = "image/gif";
+-        } else if (rawBytes.startsWith("RIFF") && rawBytes.mid(8, 4) == "WEBP") {
+-            mime = "image/webp";
+-        } else if (rawBytes.startsWith("BM")) {
+-            mime = "image/bmp";
+-        } else if (rawBytes.trimmed().startsWith("<svg") || rawBytes.trimmed().startsWith("<?xml")) {
+-            mime = "image/svg+xml";
+-        }
+-
+-        return QString::fromLatin1("data:" + mime + ";base64," + rawBytes.toBase64());
+-    }
+-
+-    return "qrc" + Utility::getThemePath() + "icons/Package-96.png";
++    // GUI-only theme icon helper is not used by the console adapter.
++    return QString();
+ }

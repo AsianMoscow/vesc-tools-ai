@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "features": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": true,
+      "properties": {
+        "can_forwarding": {
+          "type": "boolean"
+        },
+        "configuration_backup": {
+          "type": "boolean"
+        },
+        "configuration_read": {
+          "type": "boolean"
+        },
+        "configuration_write": {
+          "type": "boolean"
+        },
+        "diagnostics": {
+          "type": "boolean"
+        },
+        "monitor": {
+          "type": "boolean"
+        }
+      },
+      "title": "features",
+      "type": "object"
+    }
+  },
+  "required": [
+    "features"
+  ],
+  "title": "capabilities data",
+  "type": "object"
+}

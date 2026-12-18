@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "can_id": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "firmware_crc": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "firmware_name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "firmware_version": {
+      "type": "string"
+    },
+    "hardware_name": {
+      "type": "string"
+    },
+    "hardware_version": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "paired": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "port": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "uuid": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "uuid",
+    "firmware_version",
+    "hardware_name"
+  ],
+  "title": "info data",
+  "type": "object"
+}

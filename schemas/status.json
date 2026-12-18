@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "amp_hours": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "amp_hours_charged": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "controller_id": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "duty_cycle": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "erpm": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "fault": {
+      "type": "string"
+    },
+    "input_current_a": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "mosfet_temp_c": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "motor_current_a": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "motor_temp_c": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "tachometer": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "voltage_v": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "watt_hours": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "watt_hours_charged": {
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "voltage_v",
+    "motor_current_a",
+    "input_current_a",
+    "erpm",
+    "mosfet_temp_c",
+    "motor_temp_c",
+    "fault"
+  ],
+  "title": "status data",
+  "type": "object"
+}

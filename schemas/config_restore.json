@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "applied": {
+      "type": "boolean"
+    },
+    "backup": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "changes": {
+      "type": "object"
+    },
+    "dry_run": {
+      "type": "boolean"
+    },
+    "sections": {
+      "type": "array"
+    },
+    "source": {
+      "type": "string"
+    },
+    "verified": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    }
+  },
+  "title": "config restore data",
+  "type": "object"
+}

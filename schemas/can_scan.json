@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "devices": {
+      "items": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": true,
+        "properties": {
+          "can_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "firmware_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hardware_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "port": {
+            "type": "string"
+          },
+          "uuid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "port",
+          "can_id"
+        ],
+        "title": "scan device",
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "port": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "port",
+    "devices"
+  ],
+  "title": "can scan data",
+  "type": "object"
+}

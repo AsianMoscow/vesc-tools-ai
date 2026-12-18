@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "device": {
+      "type": "object"
+    },
+    "file": {
+      "type": "string"
+    },
+    "sections": {
+      "type": "array"
+    }
+  },
+  "title": "config backup data",
+  "type": "object"
+}
