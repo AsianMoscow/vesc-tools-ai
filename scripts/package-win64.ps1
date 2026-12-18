@@ -7,6 +7,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "runtime-dlls.ps1")
 
 $root = Split-Path -Parent $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($BuildDir)) { $BuildDir = Join-Path $root "build" }
@@ -65,35 +66,8 @@ Bundled runtime components:
 Set-Content -LiteralPath (Join-Path $OutDir "NOTICES.md") -Value $notices -Encoding UTF8
 
 $qtDlls = @("Qt6Core.dll", "Qt6Network.dll", "Qt6SerialPort.dll")
-$crtDlls = @("VCRUNTIME140.dll", "VCRUNTIME140_1.dll", "MSVCP140.dll", "MSVCP140_1.dll")
-$systemDlls = @("icuuc.dll")
 
-$crtDir = ""
-$vsRoot = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio"
-if (Test-Path -LiteralPath $vsRoot) {
-    $crtDir = Get-ChildItem -Path $vsRoot -Directory -ErrorAction SilentlyContinue |
-        ForEach-Object { Join-Path $_.FullName "*\VC\Redist\MSVC" } |
-        ForEach-Object { Get-ChildItem -Path $_ -Directory -ErrorAction SilentlyContinue } |
-        ForEach-Object { Join-Path $_.FullName "x64\Microsoft.VC143.CRT" } |
-        Where-Object { Test-Path -LiteralPath $_ -PathType Container } |
-        Select-Object -First 1
-}
-if (-not $crtDir) {
-    # Fall back to any Visual Studio installation (including Build Tools under other versions).
-    $installer = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
-    if (Test-Path -LiteralPath $installer -PathType Leaf) {
-        $vsInstall = & $installer -latest -products * -property installationPath 2>$null
-        if ($vsInstall) {
-            $candidate = Join-Path $vsInstall "VC\Redist\MSVC"
-            if (Test-Path -LiteralPath $candidate) {
-                $crtDir = Get-ChildItem -Path $candidate -Directory -ErrorAction SilentlyContinue |
-                    ForEach-Object { Join-Path $_.FullName "x64\Microsoft.VC143.CRT" } |
-                    Where-Object { Test-Path -LiteralPath $_ -PathType Container } |
-                    Select-Object -First 1
-            }
-        }
-    }
-}
+$crtDir = Find-MotorCliCrtDir -Config "Release"
 
 $extra = ""
 if (-not [string]::IsNullOrWhiteSpace($ExtraDllDir)) {
@@ -125,8 +99,7 @@ function Copy-RequiredDll {
 }
 
 foreach ($dll in $qtDlls) { Copy-RequiredDll -Name $dll -SearchDirs @($qtBin, $extra) | Out-Null }
-foreach ($dll in $crtDlls) { Copy-RequiredDll -Name $dll -SearchDirs @($extra, $crtDir) | Out-Null }
-foreach ($dll in $systemDlls) { Copy-RequiredDll -Name $dll -SearchDirs @($extra, $system32) | Out-Null }
+Copy-MotorCliRuntimeSupportDlls -TargetDir $OutDir -CrtDir $crtDir -ExtraDllDir $extra -System32Dir $system32 -Missing $missing
 
 if ($missing.Count -gt 0) {
     $text = "Missing runtime DLLs: " + ($missing -join " ")

@@ -151,6 +151,21 @@ set_target_properties(motor-cli PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
 )
 
+if(WIN32)
+    function(motor_cli_deploy_qt target)
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:Qt6::Core>
+                $<TARGET_FILE:Qt6::Network>
+                $<TARGET_FILE:Qt6::SerialPort>
+                $<TARGET_FILE_DIR:${target}>
+            COMMENT "Copying Qt runtime DLLs next to ${target}"
+            VERBATIM
+        )
+    endfunction()
+    motor_cli_deploy_qt(motor-cli)
+endif()
+
 if(MOTOR_CLI_BUILD_TESTS)
     enable_testing()
     add_executable(motor-cli-tests
@@ -179,6 +194,9 @@ if(MOTOR_CLI_BUILD_TESTS)
         "${CMAKE_SOURCE_DIR}/shim"
     )
     target_link_libraries(motor-cli-tests PRIVATE motor_cli_upstream Qt6::Core Qt6::Network Qt6::SerialPort)
+    if(WIN32)
+        motor_cli_deploy_qt(motor-cli-tests)
+    endif()
     target_compile_definitions(motor-cli-tests PRIVATE
         MOTOR_CLI_PATH="$<TARGET_FILE:motor-cli>"
         MOTOR_CLI_UPSTREAM_COMMIT="${MOTOR_CLI_UPSTREAM_COMMIT}"
