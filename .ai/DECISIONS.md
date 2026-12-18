@@ -162,3 +162,11 @@
 - **Контекст:** нативная сборка MSVC падала из-за GCC-флагов `-Wno-*` и линковочного `-Wl,/subsystem:console`, а PowerShell-скрипты — из-за предупреждений CMake в stderr при `$ErrorActionPreference = "Stop"` (`KI-015`).
 - **Решение:** флаги предупреждений `motor_cli_upstream` применять только при `NOT MSVC`; `-Wl,/subsystem:console` — только при `WIN32 AND NOT MSVC`. В `scripts/build.ps1` и `scripts/test.ps1` перед вызовами нативных инструментов включать `$ErrorActionPreference = "Continue"` и проверять `$LASTEXITCODE`; `test.ps1` добавляет `<QtRoot>\bin` в `PATH`. Скрипты не фиксируют генератор: при чистом каталоге CMake выбирает установленный Visual Studio generator, а Ninja остаётся документированным ручным вариантом.
 - **Последствия:** нативная сборка MSVC и тесты работают без изменения Linux/кросс-сборки; артефакт VS-генератора лежит в `build/bin/<Config>/motor-cli.exe`, Ninja — в `build/bin/motor-cli.exe`. Упаковка переносимой сборки (`BUILD-008`, `KI-011`) остаётся отдельной задачей.
+
+## D-021. Состав переносимой Windows-сборки и проверка Git-истории на хосте
+
+- **Дата:** 2026-12-19.
+- **Статус:** Принято.
+- **Контекст:** для запуска `motor-cli.exe` на Windows без установленных Qt/Visual Studio нужны Qt DLL, VC++ runtime и ICU; Git-история ранее проверялась только через Linux PTY-тесты (`KI-011`, `KI-017`).
+- **Решение:** `scripts/package-win64.ps1` (и синхронизированный `scripts/package-win64.sh`) собирает `dist/motor-cli-win64`: `motor-cli.exe`, `LICENSE`, `NOTICES.md`, `Qt6Core/Network/SerialPort.dll` из Qt `bin`, `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll`, `MSVCP140.dll`, `MSVCP140_1.dll` из каталога VC++ Redistributable (или `-ExtraDllDir`), `icuuc.dll` из `-ExtraDllDir`/`System32`; при нехватке DLL создаётся `MISSING_RUNTIME.txt` и код возврата 1. Проверка истории на Windows-хосте выполняется кроссплатформенными автотестами `HistoryService` и offline-команд `history` с `--history-dir`; сценарий на реальном контроллере выделен в `TEST-016` (`KI-012`, `KI-017`).
+- **Последствия:** `BUILD-008` и `KI-011` закрыты; `TEST-015` закрыта в объёме Windows-хоста; `TEST-016` заблокирована отсутствием оборудования. Скрипт упаковки не заменяет проверку ограничений товарного знака перед публикацией бинарников.

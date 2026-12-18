@@ -8,9 +8,9 @@
 
 - MVP реализован: подмодуль upstream закреплён, CLI `motor-cli` (20 команд, JSON/JSONL), адаптер, конфигурация с backup/restore/diff/журналом, диагностика и `monitor`, тесты, схемы, скрипты и документация.
 - Добавлена локальная офлайн Git-история конфигурации: `HistoryService`, 10 команд `history`, ветки `device/<uuid>/<section>`, обязательные `BEFORE`/`AFTER`-коммиты для каждого запроса к контроллеру, подробные русские сообщения, `EXTERNAL_CHANGE`, `history restore`. Требуется `git` в `PATH`.
-- Задачи: **done — 120**, **todo — 0**, **blocked — 6** (`BUILD-008`, `CONN-009`, `CONF-003`, `TEST-005`, `TEST-010`, `TEST-015`).
+- Задачи: **done — 122**, **todo — 0**, **blocked — 5** (`CONN-009`, `CONF-003`, `TEST-005`, `TEST-010`, `TEST-016`), всего 127.
 - Проверено на Linux-хосте: `scripts/test.sh` → **146 проверок, 0 ошибок**, включая PTY-интеграцию реального CLI, Git-историю, схемы аргументов и negative-сценарии. Кросс-собран `build-win/bin/motor-cli.exe` (Windows x64 PE).
-- Проверено на Windows 11 (2026-12-19): нативная сборка MSVC 14.44 (Build Tools 2022, SDK 10.0.26100) + Qt 6.12.0 `msvc2022_64` с Qt Serial Port; `scripts/build.ps1` и `scripts/test.ps1` работают, `motor-cli-tests.exe` — **85 проверок, 0 ошибок**; Ninja-сборка и `ctest` проходят; `motor-cli.exe version/commands` возвращают валидный JSON. Закрыты `BUILD-010` и `KI-015`.
+- Проверено на Windows 11 (2026-12-19): нативная сборка MSVC 14.44 (Build Tools 2022, SDK 10.0.26100) + Qt 6.12.0 `msvc2022_64` с Qt Serial Port; `scripts/build.ps1` и `scripts/test.ps1` работают, `motor-cli-tests.exe` — **125 проверок, 0 ошибок** (включая 40 кроссплатформенных проверок Git-истории); Ninja-сборка и `ctest` проходят; `motor-cli.exe version/commands` возвращают валидный JSON. Закрыты `BUILD-010`, `KI-015`, `BUILD-008`, `KI-011`, `TEST-015`. `scripts/package-win64.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"` собирает `dist/motor-cli-win64` (exe, 3 Qt DLL, 4 CRT DLL, `icuuc.dll`, `LICENSE`, `NOTICES.md`); запуск с `PATH=C:\Windows\System32;C:\Windows` проверен (`version`/`commands`/`schema` — валидный JSON, код 0).
 - На физическом оборудовании ничего не проверялось.
 
 ## 2. Окружение текущего сервера
@@ -35,6 +35,7 @@ bash scripts/cross-build-win64.sh       # build-win/bin/motor-cli.exe
 # Windows (PowerShell; Qt bin для тестов добавляется test.ps1 автоматически)
 .\scripts\build.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"
 .\scripts\test.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"
+.\scripts\package-win64.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"
 # либо из Developer PowerShell for VS с Ninja:
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="C:/Qt/6.12.0/msvc2022_64" -DMOTOR_CLI_BUILD_TESTS=ON
 cmake --build build
@@ -43,10 +44,9 @@ $env:Path = "C:\Qt\6.12.0\msvc2022_64\bin;$env:Path"; ctest --test-dir build --o
 
 ## 4. Ближайшие шаги
 
-1. **`BUILD-008`** — завершить переносимую Windows-сборку (`scripts/package-win64.sh`/аналог): собрать `dist/motor-cli-win64` с `Qt6Core/Network/SerialPort.dll`, `icuuc.dll` и VC++ runtime (`VCRUNTIME140*.dll`, `MSVCP140*.dll`), проверить запуск на чистой Windows; закрыть `KI-011`.
-2. **`TEST-015`** — проверить Git-историю (`init/snapshot/log/verify/restore`) на Windows-хосте с `git` и реальном контроллере; обновить `docs/GIT_HISTORY.md` и закрыть `KI-017`.
-3. На реальном контроллере с соблюдением `docs/SAFETY.md`: `TEST-005`, `TEST-010`, `CONN-009`, `CONF-003` по `docs/TESTING.md`; закрыть `KI-012`/`KI-014`/`KI-017`.
-4. Без оборудования новых открытых задач нет; при изменениях контракта обновлять `Schema::argumentsFor()` и перегенерировать `schemas/`.
+1. На реальном контроллере с соблюдением `docs/SAFETY.md`: `TEST-005`, `TEST-010`, `TEST-016`, `CONN-009`, `CONF-003` по `docs/TESTING.md`; закрыть `KI-012`/`KI-014`/`KI-017`. Для `TEST-016` проверить `history snapshot/log/verify/export` и `history restore --dry-run`; `--apply` — только с явного разрешения владельца.
+2. Без оборудования новых открытых задач нет; все оставшиеся задачи заблокированы отсутствием контроллера/CAN-стенда. При изменениях контракта обновлять `Schema::argumentsFor()` и перегенерировать `schemas/`.
+3. При публикации бинарной сборки проверить ограничения товарного знака (`docs/UPSTREAM.md`) и не публиковать её как официальный VESC Tool.
 
 ## 5. Важные ограничения (не нарушать)
 

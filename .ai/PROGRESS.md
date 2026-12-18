@@ -4,6 +4,25 @@
 
 ---
 
+## 2026-12-19 — BUILD-008 и TEST-015: переносимая Windows-сборка и Git-история на Windows-хосте
+
+**Задачи:** `BUILD-008`, `TEST-015` — выполнены; закрыт `KI-011`; `KI-017` переведён в `blocked` (Windows-часть проверена, оборудование — нет); добавлена `TEST-016` (`blocked`, `KI-012`/`KI-017`). Итого: done 122, todo 0, blocked 5 (всего 127).
+
+**Что сделано:**
+- Добавлен `scripts/package-win64.ps1`: находит `motor-cli.exe` в VS/Ninja-каталоге, очищает `dist/motor-cli-win64`, копирует exe, `LICENSE`, `NOTICES.md`, Qt DLL из `<QtRoot>/bin`, VC++ CRT из каталога Redistributable, `icuuc.dll` из `ExtraDllDir`/`System32`; при нехватке DLL пишет `MISSING_RUNTIME.txt` и завершается с ошибкой. `scripts/package-win64.sh` синхронизирован (`NOTICES.md`, тот же список DLL).
+- В `tests/test_main.cpp` добавлены кроссплатформенные проверки (`testHistoryWindowsHost`): `HistoryService` на реальном `git` (`init`, локальная идентичность, BEFORE/AFTER-снимки, ветки, подробное сообщение, `lastSnapshot`/`lastRequest`, `branches`/`devices`, `log/show/diff/verify/export`), offline-команды CLI `history init/devices/branches/log/show/diff/verify/export` с `--history-dir`, ошибка `INTERNAL_ERROR`/`GIT_NOT_FOUND` без `git` в `PATH`, неизменность глобального git-конфига.
+- Обновлены `docs/BUILD.md`, `docs/TESTING.md`, `docs/GIT_HISTORY.md`, `docs/ARCHITECTURE.md`, `.ai/*`; добавлено решение `D-021`.
+
+**Как проверено:**
+- `scripts\build.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"` — код выхода 0.
+- `scripts\test.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"` — код выхода 0, `ctest` 1/1 passed, `motor-cli-tests.exe`: `checks=125 failures=0` (было 85, добавлено 40 проверок истории).
+- `scripts/package-win64.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"` — код выхода 0; в `dist/motor-cli-win64` 11 файлов: `motor-cli.exe`, `Qt6Core/Network/SerialPort.dll`, `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll`, `MSVCP140.dll`, `MSVCP140_1.dll`, `icuuc.dll`, `LICENSE`, `NOTICES.md`, без `MISSING_RUNTIME.txt`.
+- Запуск `dist/motor-cli-win64/motor-cli.exe` с `PATH=C:\Windows\System32;C:\Windows` (без Qt/VS): `version --compact`, `commands --compact`, `schema version --compact` — код 0 и валидный JSON; `--help` — код 0.
+
+**Что не сделано:** `TEST-005`, `TEST-010`, `TEST-016`, `CONN-009`, `CONF-003` — требуют физического контроллера/CAN-стенда (`KI-012`, `KI-014`, `KI-017`). Linux-прогон после добавления 40 кроссплатформенных проверок не выполнялся (ожидается 186 проверок).
+
+---
+
 ## 2026-12-19 — BUILD-010: нативная Windows-сборка MSVC и PowerShell-скрипты
 
 **Задачи:** `BUILD-010` — выполнена; закрыта `KI-015`. Итого: done 120, todo 0, blocked 6 (всего 126).
