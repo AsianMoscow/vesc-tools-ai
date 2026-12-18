@@ -9,7 +9,7 @@
 | CMake и структура сборки | Готовы: `CMakeLists.txt`, `cmake/toolchain-windows-x64.cmake`, патчи в `patches/upstream/` |
 | Скрипты PowerShell | `scripts/build.ps1`, `scripts/test.ps1` проверены на Windows 11 (CMake 4.4.4, Ninja 1.13.2, Visual Studio Build Tools 2022); `KI-015` закрыт; `build.ps1` раскладывает runtime DLL рядом с exe и тестами (`BUILD-011`) |
 | Исполняемый файл `motor-cli.exe` | Собран нативно (`build/bin/Release/motor-cli.exe` генератором Visual Studio, `build/bin/motor-cli.exe` с Ninja) и кросс-сборкой (`build-win/bin/motor-cli.exe`, PE32+); `version`/`commands` проверены на Windows; каталог сборки самодостаточен по DLL |
-| Проверка без GUI | На Windows (2026-12-19): `motor-cli-tests` — 125 проверок, 0 ошибок (Release, MSVC), в том числе при запуске `ctest` и `.exe` без Qt `bin` в `PATH`; на Linux: 146 проверок, 0 ошибок (2026-12-18); GUI-плагины не требуются |
+| Проверка без GUI | На Windows (2026-12-19): `motor-cli-tests` — 125 проверок, 0 ошибок (Release, MSVC), в том числе при запуске `ctest` и `.exe` без Qt `bin` в `PATH`; на Linux: 186 проверок, 0 ошибок (2026-12-19); GUI-плагины не требуются |
 | Переносимая сборка | Каталог `dist/motor-cli-win64` собирается `scripts/package-win64.ps1` (exe, Qt DLL, VC++ CRT, `icuuc.dll`, `LICENSE`, `NOTICES.md`) и проверен с урезанным `PATH`; `KI-011` закрыт |
 
 ## 2. Целевая платформа и окружение
@@ -111,7 +111,7 @@ cmake --build build-win -j2
 bash scripts/test.sh
 ```
 
-Скрипт настраивает `build-linux` с clang 18, Qt 6.12.0 `linux_gcc_64`, включает тесты, собирает и запускает `build-linux/motor-cli-tests` (на 2026-12-18 — 146 проверок, включая PTY-интеграцию CLI; добавленные 2026-12-19 кроссплатформенные проверки истории добавляют ещё 40 проверок). Для запуска бинарника вручную:
+Скрипт настраивает `build-linux` с clang 18, Qt 6.12.0 `linux_gcc_64`, включает тесты, собирает и запускает `build-linux/motor-cli-tests` (на 2026-12-19 — 186 проверок, включая PTY-интеграцию CLI и 40 кроссплатформенных проверок истории). Для запуска бинарника вручную:
 
 ```bash
 LD_LIBRARY_PATH=/home/opencode/toolchain/qt-host/6.12.0/gcc_64/lib \

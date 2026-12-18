@@ -24,7 +24,7 @@
 - Реализованы строгая валидация по метаданным прошивки, backup с SHA-256, auto-backup, diff, restore с проверкой UUID/прошивки, контрольное чтение, журнал изменений, `monitor`.
 - Реализована локальная офлайн Git-история (`HistoryService`, 10 команд `history`, ветки `device/<uuid>/<section>`, обязательные BEFORE/AFTER-коммиты, подробные сообщения, `EXTERNAL_CHANGE`, `history restore`). Для работы нужен `git` в `PATH`.
 - Реализованы машиночитаемые схемы аргументов CLI (`arguments` в `schema <cmd>`) и negative-тесты `PROTOCOL_ERROR`/`WRITE_FAILED`/`VERIFICATION_FAILED`.
-- Собраны: Linux-бинарник и тесты (`146 проверок, 0 ошибок` на 2026-12-18), Windows PE `build-win/bin/motor-cli.exe`; нативная Windows-сборка MSVC (`build/bin/Release/motor-cli.exe` / Ninja `build/bin/motor-cli.exe`) и PowerShell-скрипты проверены (`85 проверок, 0 ошибок`, `BUILD-010`, `KI-015` закрыт). 2026-12-19: `BUILD-008` и `KI-011` закрыты — `scripts/package-win64.ps1` собирает `dist/motor-cli-win64` с Qt DLL, VC++ CRT и `icuuc.dll`, запуск проверен с урезанным `PATH`; `TEST-015` закрыта — добавлены 40 кроссплатформенных проверок `HistoryService` и offline-команд `history` (Windows: `125 проверок, 0 ошибок`), `TEST-016` заблокирована отсутствием контроллера. Установлены Git 2.55, Build Tools 2022 (MSVC 14.44, SDK 10.0.26100), CMake 4.4.4, Ninja 1.13.2, Qt 6.12.0 `msvc2022_64` с Qt Serial Port.
+- Собраны: Linux-бинарник и тесты (`186 проверок, 0 ошибок` на 2026-12-19, включая 40 кроссплатформенных проверок истории), Windows PE `build-win/bin/motor-cli.exe`; нативная Windows-сборка MSVC (`build/bin/Release/motor-cli.exe` / Ninja `build/bin/motor-cli.exe`) и PowerShell-скрипты проверены (`85 проверок, 0 ошибок`, `BUILD-010`, `KI-015` закрыт). 2026-12-19: `BUILD-008` и `KI-011` закрыты — `scripts/package-win64.ps1` собирает `dist/motor-cli-win64` с Qt DLL, VC++ CRT и `icuuc.dll`, запуск проверен с урезанным `PATH`; `TEST-015` закрыта — добавлены 40 кроссплатформенных проверок `HistoryService` и offline-команд `history` (Windows: `125 проверок, 0 ошибок`), `TEST-016` заблокирована отсутствием контроллера. Установлены Git 2.55, Build Tools 2022 (MSVC 14.44, SDK 10.0.26100), CMake 4.4.4, Ninja 1.13.2, Qt 6.12.0 `msvc2022_64` с Qt Serial Port.
 - 2026-12-19 (`BUILD-011`, `D-022`): каталог Windows-сборки самодостаточен по DLL — CMake копирует Qt DLL рядом с `motor-cli.exe` и `motor-cli-tests.exe`, `scripts/build.ps1` добавляет CRT/ICU через общий `scripts/runtime-dlls.ps1`; `ctest` и ручной запуск exe работают без Qt `bin` в `PATH` (проверено, окно «Qt6SerialPort.dll не найден» устранено).
 - Сгенерированы `schemas/` (20 JSON Schema), скрипты сборки/тестов/упаковки, обновлены все документы и память агентов, добавлены `docs/AI_GUIDE.md` и `examples/`.
 
@@ -35,6 +35,7 @@
 - `KI-013`: restore нескольких секций не атомарен.
 - `KI-017` (`TEST-016`): Git-история требует внешний `git`; Windows-часть проверена (`TEST-015`), сценарий на реальном контроллере — нет.
 - `TEST-011`: приёмочный сценарий выполнен на PTY-fake; на реальном контроллере не проверялся (входит в `TEST-005`).
+- 2026-12-19: владелец подтвердил, что возможности подключить оборудование сейчас нет; все 5 открытых задач (`CONN-009`, `CONF-003`, `TEST-005`, `TEST-010`, `TEST-016`) остаются `blocked`.
 
 ## 4. Ключевые решения (полностью — `.ai/DECISIONS.md`)
 
