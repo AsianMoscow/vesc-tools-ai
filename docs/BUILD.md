@@ -111,7 +111,7 @@ cmake --build build-win -j2
 bash scripts/test.sh
 ```
 
-Скрипт настраивает `build-linux` с clang 18, Qt 6.12.0 `linux_gcc_64`, включает тесты, собирает и запускает `build-linux/motor-cli-tests` (81 проверка, включая PTY-интеграцию CLI). Для запуска бинарника вручную:
+Скрипт настраивает `build-linux` с clang 18, Qt 6.12.0 `linux_gcc_64`, включает тесты, собирает и запускает `build-linux/motor-cli-tests` (на 2026-12-18 — 146 проверок, включая PTY-интеграцию CLI; добавленные 2026-12-19 кроссплатформенные проверки истории добавляют ещё 40 проверок). Для запуска бинарника вручную:
 
 ```bash
 LD_LIBRARY_PATH=/home/opencode/toolchain/qt-host/6.12.0/gcc_64/lib \
@@ -137,14 +137,22 @@ Linux-сборка не является MVP-артефактом и испол�
 
 ## 8. Переносимая сборка (`BUILD-008`)
 
-Скрипт `bash scripts/package-win64.sh` (можно задать `EXTRA_DLL_DIR`) собирает `dist/motor-cli-win64`:
+На Windows-хосте каталог `dist/motor-cli-win64` собирает PowerShell-скрипт:
 
-- `motor-cli.exe`;
-- `Qt6Core.dll`, `Qt6Network.dll`, `Qt6SerialPort.dll` (из Qt `bin`);
-- `LICENSE`, `NOTICES.md`;
-- при наличии — CRT/ICU DLL.
+```powershell
+.\scripts\package-win64.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"
+```
 
-**Текущий блокер (`KI-011`):** в окружении отсутствуют `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll`, `MSVCP140.dll`, `MSVCP140_1.dll`, `icuuc.dll`. Скрипт создаёт `MISSING_RUNTIME.txt` и завершается с ошибкой. Нужно добавить эти DLL из Visual C++ Redistributable / Qt и повторить упаковку на Windows.
+Параметры: `-Config Release` (по умолчанию), `-BuildDir build`, `-QtRoot` (обязателен), `-OutDir dist/motor-cli-win64`, `-ExtraDllDir` (переопределение/дополнение источников DLL). Скрипт находит `motor-cli.exe` в `build/bin/<Config>/motor-cli.exe` (Visual Studio generator) или `build/bin/motor-cli.exe` (Ninja), очищает выходной каталог и копирует:
+
+- `motor-cli.exe`, `LICENSE`, `NOTICES.md`;
+- `Qt6Core.dll`, `Qt6Network.dll`, `Qt6SerialPort.dll` из `<QtRoot>/bin`;
+- `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll`, `MSVCP140.dll`, `MSVCP140_1.dll` из каталога Visual C++ Redistributable (`VC/Redist/MSVC/*/x64/Microsoft.VC143.CRT`) или `-ExtraDllDir`;
+- `icuuc.dll` из `-ExtraDllDir` или `%SystemRoot%/System32`.
+
+При нехватке любой DLL скрипт создаёт `MISSING_RUNTIME.txt` и завершается с ошибкой; после успешной упаковки устаревший `MISSING_RUNTIME.txt` удаляется. Для кросс-сборки на Linux остаётся `bash scripts/package-win64.sh` (источники DLL — `QT_WIN_PATH/bin` и `EXTRA_DLL_DIR`; тот же список DLL и `NOTICES.md`).
+
+Проверено 2026-12-19: `dist/motor-cli-win64` содержит exe, три Qt DLL, четыре CRT DLL, `icuuc.dll`, `LICENSE`, `NOTICES.md`; `motor-cli.exe version --compact`, `commands --compact`, `schema version --compact`, `--help` при `PATH=C:\Windows\System32;C:\Windows` (без Qt/Visual Studio в `PATH`) завершаются с кодом 0, JSON валиден.
 
 Перед публикацией бинарной сборки проверить ограничения товарного знака (`docs/UPSTREAM.md`); не публиковать сборку как официальный VESC Tool.
 
@@ -156,7 +164,7 @@ Linux-сборка не является MVP-артефактом и испол�
 - **`msvcrtd.lib` не найден при кросс-сборке:** использовать `-DCMAKE_TRY_COMPILE_CONFIGURATION=Release`.
 - **`cl: error D8021` с `-Wno-*` или `-Wl,...`:** использован GCC/Clang-флаг при сборке MSVC; флаги в `CMakeLists.txt` обёрнуты в `NOT MSVC` (см. `D-020`).
 - **PowerShell-скрипт прерывается на предупреждении нативного инструмента:** обновить скрипты (в `scripts/build.ps1`/`test.ps1` предупреждения stderr не считаются ошибкой, проверяется `$LASTEXITCODE`).
-- **Отсутствуют DLL при запуске `.exe`:** использовать переносимую сборку или добавить каталог Qt `bin` в `PATH`; на чистой Windows также нужны VC++ Redistributable и ICU DLL (см. `KI-011`).
+- **Отсутствуют DLL при запуске `.exe`:** использовать переносимую сборку `dist/motor-cli-win64` (собранную `scripts/package-win64.ps1`) или добавить каталог Qt `bin` в `PATH`; для переносимого каталога `-ExtraDllDir` задаёт источник недостающих DLL.
 
 ## 10. Связанные документы и задачи
 

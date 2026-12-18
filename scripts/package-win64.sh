@@ -10,12 +10,21 @@ EXTRA_DLL_DIR="${EXTRA_DLL_DIR:-}"
 mkdir -p "$OUT_DIR"
 cp "$BUILD_DIR/bin/motor-cli.exe" "$OUT_DIR/"
 cp "$ROOT/LICENSE" "$OUT_DIR/LICENSE"
-cat > "$OUT_DIR/NOTICES.txt" <<'NOTE'
-motor-cli (vesc-tools-ai) — CLI wrapper around components of VESC Tool.
+cat > "$OUT_DIR/NOTICES.md" <<'NOTE'
+# NOTICES
+
+motor-cli (vesc-tools-ai) is a CLI wrapper around components of VESC Tool.
+
 VESC Tool is Copyright Benjamin Vedder and licensed under GPL-3.0-or-later.
 This is not an official VESC Tool build and is not endorsed by the VESC project.
 Source: https://github.com/AsianMoscow/vesc-tools-ai (submodule upstream/vesc_tool pinned).
-Qt runtime DLLs are subject to the Qt license (LGPL-3.0/GPL-3.0/commercial).
+
+Bundled runtime components:
+- Qt runtime DLLs (Qt6Core.dll, Qt6Network.dll, Qt6SerialPort.dll) are subject to the
+  Qt license (LGPL-3.0/GPL-3.0/commercial).
+- Microsoft Visual C++ runtime DLLs (VCRUNTIME140.dll, VCRUNTIME140_1.dll,
+  MSVCP140.dll, MSVCP140_1.dll) come from the Visual C++ Redistributable.
+- icuuc.dll is the ICU common library provided with Windows.
 NOTE
 MISSING=""
 for dll in Qt6Core.dll Qt6Network.dll Qt6SerialPort.dll VCRUNTIME140.dll VCRUNTIME140_1.dll MSVCP140.dll MSVCP140_1.dll icuuc.dll; do
