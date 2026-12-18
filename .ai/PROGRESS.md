@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-12-18 — AI-003, negative-тесты и приёмочный сценарий AI-агента
+
+**Задачи:** `AI-003`, `TEST-011` — выполнены; расширены negative-тесты (`PROTOCOL_ERROR`, `VERIFICATION_FAILED` через CLI/fake-транспорт, `WRITE_FAILED` в `DeviceSession`). Итого: done 119, todo 0, blocked 6.
+
+**Что сделано:**
+- `src/core/Schema.{h,cpp}`: `Schema::argumentsFor()` и вставка объекта `arguments` в схемы всех команд; описаны позиционные аргументы, опции, обязательные опции и варианты (`config set`, `history log`).
+- `src/upstream_adapter/DeviceSession.cpp`: non-OK ACK записи конфигурации маппится в `WRITE_FAILED` (код 9) без автоповтора.
+- `tests/test_main.cpp`: `FakeFaultCorruptMcConfig`/`FakeFaultIgnoreMcWrite`; проверки `arguments` всех схем, CLI `PROTOCOL_ERROR` (код 6) и `VERIFICATION_FAILED` (код 10), unit-проверка `WRITE_FAILED` (код 9). Итог: **146 проверок, 0 ошибок**.
+- Перегенерированы все `schemas/*.json`; обновлены `docs/CLI.md`, `docs/JSON_API.md`, `docs/AI_GUIDE.md`, `docs/TESTING.md`, `schemas/README.md`, `.ai/*`; добавлено решение `D-019`, закрыт `KI-016`.
+
+**Как проверено:** `bash scripts/test.sh` (Linux) — 146 проверок, 0 ошибок; команда `motor-cli schema config set --compact` содержит `arguments`; кросс-сборка Windows x64 (`scripts/cross-build-win64.sh`) успешна, `build-win/bin/motor-cli.exe` — PE32+ (3.4 MB). Приёмочный сценарий `TEST-011` выполнен на PTY-fake по `docs/AI_GUIDE.md`/`examples/` (без физического контроллера).
+
+**Что не сделано:** `BUILD-008`, `CONN-009`, `CONF-003`, `TEST-005`, `TEST-010`, `TEST-015` — блокеры требуют Windows-хоста с DLL/git и/или физического контроллера.
+
+---
+
 ## 2026-12-18 — Локальная Git-история конфигурации
 
 **Задачи:** `ARCH-007`, `ARCH-008`, `BUILD-009`, `CLI-010`, `CLI-011`, `CONF-013`…`CONF-016`, `WRITE-012`…`WRITE-015`, `AI-011`…`AI-013`, `TEST-012`…`TEST-014` — выполнены; `TEST-015` — blocked (`KI-017`). Итого: done 117, todo 2, blocked 6 (всего 125).

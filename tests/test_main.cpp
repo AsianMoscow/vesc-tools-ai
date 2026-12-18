@@ -38,7 +38,13 @@ static QByteArray encodeFrame(const QByteArray &payload) {
     return out;
 }
 
-static void respondToVesc(const QByteArray &payload, ConfigParams &m_mc, ConfigParams &m_app, int &valuesReads, QByteArray &out)
+enum FakeFault {
+    FakeFaultNone = 0,
+    FakeFaultCorruptMcConfig = 1 << 0,
+    FakeFaultIgnoreMcWrite = 1 << 1
+};
+
+static void respondToVesc(const QByteArray &payload, ConfigParams &m_mc, ConfigParams &m_app, int &valuesReads, QByteArray &out, int faults = 0)
 {
     out.clear();
     if (payload.isEmpty()) return;
@@ -98,6 +104,10 @@ static void respondToVesc(const QByteArray &payload, ConfigParams &m_mc, ConfigP
         } break;
         case COMM_GET_MCCONF:
         case COMM_GET_MCCONF_DEFAULT: {
+            if ((faults & FakeFaultCorruptMcConfig) && id == COMM_GET_MCCONF) {
+                out = QByteArray(1, char(COMM_GET_MCCONF));
+                break;
+            }
             VByteArray vb;
             vb.vbAppendUint8(id);
             m_mc.serialize(vb);
@@ -111,8 +121,10 @@ static void respondToVesc(const QByteArray &payload, ConfigParams &m_mc, ConfigP
             out = vb;
         } break;
         case COMM_SET_MCCONF: {
-            VByteArray in(payload.mid(1));
-            if (m_mc.deSerialize(in)) m_mc.storeReference();
+            if (!(faults & FakeFaultIgnoreMcWrite)) {
+                VByteArray in(payload.mid(1));
+                if (m_mc.deSerialize(in)) m_mc.storeReference();
+            }
             out.append(char(COMM_SET_MCCONF));
         } break;
         case COMM_SET_APPCONF: {
@@ -162,12 +174,13 @@ public:
     ConfigParams &deviceMc() { return m_mc; }
     ConfigParams &deviceApp() { return m_app; }
     int valuesReads = 0;
+    int faults = FakeFaultNone;
 
 private:
     void inject(const QByteArray &payload) { emit dataReceived(encodeFrame(payload)); }
     void handle(const QByteArray &payload) {
         QByteArray out;
-        respondToVesc(payload, m_mc, m_app, valuesReads, out);
+        respondToVesc(payload, m_mc, m_app, valuesReads, out, faults);
         if (!out.isEmpty()) inject(out);
     }
     ConfigParams m_mc;
@@ -187,6 +200,29 @@ static void testSchemaAndJson() {
     CHECK(err.value(QStringLiteral("error")).toObject().value(QStringLiteral("code")).toString() == QStringLiteral("TIMEOUT"), "error code TIMEOUT");
     CHECK(e.exitCode() == 5 && e.retryable(), "timeout exit/retryable");
     CHECK(Json::successEnvelope(QStringLiteral("x"), data).value(QStringLiteral("command")).toString() == QStringLiteral("x"), "command name");
+    QJsonObject cfgSetArgs = Schema::argumentsFor(QStringLiteral("config set"));
+    CHECK(cfgSetArgs.value(QStringLiteral("positionals")).toObject().value(QStringLiteral("min")).toInt() == 1,
+          "config set arguments have positional schema");
+    CHECK(cfgSetArgs.value(QStringLiteral("options")).toObject().contains(QStringLiteral("--params-file")),
+          "config set arguments include --params-file");
+    CHECK(cfgSetArgs.value(QStringLiteral("variants")).toArray().size() == 2,
+          "config set argument variants describe both forms");
+    QJsonObject backupArgs = Schema::argumentsFor(QStringLiteral("config backup"));
+    CHECK(backupArgs.value(QStringLiteral("required_options")).toArray().contains(QStringLiteral("--output")),
+          "config backup requires --output in argument schema");
+    QJsonObject logArgs = Schema::argumentsFor(QStringLiteral("history log"));
+    CHECK(logArgs.value(QStringLiteral("variants")).toArray().size() == 2,
+          "history log argument variants describe --branch and --uuid");
+    CHECK(!Schema::get(QStringLiteral("envelope")).contains(QStringLiteral("arguments")),
+          "envelope schema has no CLI arguments");
+    for (const QString &n : Schema::names()) {
+        if (n == QStringLiteral("envelope") || n == QStringLiteral("error")) continue;
+        QJsonObject sc = Schema::get(n);
+        CHECK(sc.contains(QStringLiteral("arguments")) && sc.value(QStringLiteral("arguments")).toObject().contains(QStringLiteral("options")),
+              qPrintable(QStringLiteral("schema %1 exposes argument schema").arg(n)));
+    }
+    AppError wf(ErrorCode::WriteFailed, QStringLiteral("write rejected"));
+    CHECK(wf.exitCode() == 9 && !wf.retryable(), "write failed exit 9");
 }
 
 static void testMetadataAndValidation() {
@@ -429,6 +465,7 @@ public:
     ConfigParams mc;
     ConfigParams app;
     int valuesReads = 0;
+    int faults = FakeFaultNone;
 
 private:
     void pump(QProcess &proc, QByteArray &out, QByteArray &err, int waitMs) {
@@ -469,7 +506,7 @@ private:
             QByteArray payload = m_pending.mid(1 + lenB, len);
             m_pending.remove(0, total);
             QByteArray response;
-            respondToVesc(payload, mc, app, valuesReads, response);
+            respondToVesc(payload, mc, app, valuesReads, response, faults);
             if (!response.isEmpty()) {
                 QByteArray frame = encodeFrame(response);
                 ssize_t written = 0;
@@ -674,6 +711,73 @@ static void testCliEndToEnd() {
     CliResult bad = dev.run({QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("motor"), QStringLiteral("--params-file"), QStringLiteral("/nonexistent.json"), QStringLiteral("--port"), port, QStringLiteral("--json")});
     CHECK(bad.exitCode == 2, "CLI missing params-file exit 2");
 }
+
+static void testCliNegativeScenarios() {
+    // PROTOCOL_ERROR: corrupted motor config response must map to exit code 6.
+    QTemporaryDir protoHistory;
+    CHECK(protoHistory.isValid(), "protocol history temp dir created");
+    qputenv("MOTOR_CLI_HISTORY_DIR", protoHistory.path().toUtf8());
+    qputenv("LOCALAPPDATA", protoHistory.path().toUtf8());
+    {
+        PtyFakeDevice dev;
+        CHECK(dev.isValid(), "protocol negative pty created");
+        if (!dev.isValid()) return;
+        dev.faults = FakeFaultCorruptMcConfig;
+        CliResult r = dev.run({QStringLiteral("config"), QStringLiteral("get"), QStringLiteral("motor"),
+                               QStringLiteral("--port"), dev.slave(), QStringLiteral("--request-id"),
+                               QStringLiteral("neg-proto-1"), QStringLiteral("--compact")});
+        QJsonObject root = r.doc.object();
+        CHECK(r.exitCode == 6, "CLI corrupted config produces exit code 6");
+        CHECK(!root.value(QStringLiteral("ok")).toBool() &&
+              root.value(QStringLiteral("error")).toObject().value(QStringLiteral("code")).toString() == QStringLiteral("PROTOCOL_ERROR"),
+              "CLI corrupted config reports PROTOCOL_ERROR");
+    }
+    // VERIFICATION_FAILED: controller ACKs the write but does not persist it; readback mismatches.
+    {
+        QTemporaryDir verifyHistory;
+        CHECK(verifyHistory.isValid(), "verification history temp dir created");
+        qputenv("MOTOR_CLI_HISTORY_DIR", verifyHistory.path().toUtf8());
+        qputenv("LOCALAPPDATA", verifyHistory.path().toUtf8());
+        PtyFakeDevice dev;
+        CHECK(dev.isValid(), "verification negative pty created");
+        if (!dev.isValid()) return;
+        const QString port = dev.slave();
+        CliResult list = dev.run({QStringLiteral("config"), QStringLiteral("list"), QStringLiteral("motor"), QStringLiteral("--port"), port, QStringLiteral("--compact")});
+        CHECK(list.exitCode == 0, "negative setup config list succeeds");
+        QJsonArray params = list.doc.object().value(QStringLiteral("data")).toObject().value(QStringLiteral("parameters")).toArray();
+        QString target, value;
+        for (const QJsonValue &v : params) {
+            QJsonObject o = v.toObject();
+            if (o.value(QStringLiteral("type")).toString() != QStringLiteral("double")) continue;
+            double mn = o.value(QStringLiteral("min")).toDouble();
+            double mx = o.value(QStringLiteral("max")).toDouble();
+            if (mx <= mn + 0.2) continue;
+            target = o.value(QStringLiteral("name")).toString();
+            ConfigParam *p = dev.mc.getParam(target);
+            double current = p ? p->valDouble : mn;
+            double nv = (current <= (mn + mx) / 2.0) ? (mn + (mx - mn) * 0.75) : (mn + (mx - mn) * 0.25);
+            nv = std::round(nv * 100.0) / 100.0;
+            value = QString::number(nv, 'g', 12);
+            if (value != QString::number(current, 'g', 12)) break;
+            target.clear();
+        }
+        CHECK(!target.isEmpty() && !value.isEmpty(), "verification test finds writable double");
+        if (!target.isEmpty()) {
+            dev.faults = FakeFaultIgnoreMcWrite;
+            CliResult r = dev.run({QStringLiteral("config"), QStringLiteral("set"), QStringLiteral("motor"),
+                                   target, value, QStringLiteral("--apply"), QStringLiteral("--port"), port,
+                                   QStringLiteral("--request-id"), QStringLiteral("neg-verify-1"),
+                                   QStringLiteral("--request-text"), QStringLiteral("Проверка negative-сценария"),
+                                   QStringLiteral("--reason"), QStringLiteral("Автотест VERIFICATION_FAILED"),
+                                   QStringLiteral("--compact")});
+            QJsonObject root = r.doc.object();
+            CHECK(r.exitCode == 10, "CLI readback mismatch produces exit code 10");
+            CHECK(!root.value(QStringLiteral("ok")).toBool() &&
+                  root.value(QStringLiteral("error")).toObject().value(QStringLiteral("code")).toString() == QStringLiteral("VERIFICATION_FAILED"),
+                  "CLI readback mismatch reports VERIFICATION_FAILED");
+        }
+    }
+}
 #endif
 
 class SilentTransport : public Transport {
@@ -719,6 +823,25 @@ static void testDeviceErrors() {
         }
         CHECK(gotConnectionFailed, "transport failure during wait must produce CONNECTION_FAILED");
     }
+    // Controller rejects write (non-OK ACK) -> WRITE_FAILED without automatic retry.
+    {
+        DeviceSession session;
+        auto *silent = new SilentTransport;
+        session.openTransport(std::unique_ptr<Transport>(silent), -1, 200);
+        ConfigParams cfg;
+        bool gotWriteFailed = false;
+        QTimer::singleShot(10, session.commands(), [&session]() {
+            QMetaObject::invokeMethod(session.commands(), "ackReceived", Qt::DirectConnection,
+                                      Q_ARG(QString, QStringLiteral("Motor config write rejected")));
+        });
+        try {
+            session.writeMotorConfig(&cfg, 200);
+        } catch (const AppError &e) {
+            gotWriteFailed = (e.code() == ErrorCode::WriteFailed && e.exitCode() == 9 &&
+                              !e.details().value(QStringLiteral("ack")).toString().isEmpty());
+        }
+        CHECK(gotWriteFailed, "non-OK write ACK must produce WRITE_FAILED");
+    }
     // Disconnect during write must not retry and must surface CONNECTION_FAILED.
     {
         DeviceSession session;
@@ -743,6 +866,7 @@ int main(int argc, char **argv) {
     testDeviceErrors();
 #ifdef Q_OS_UNIX
     testCliEndToEnd();
+    testCliNegativeScenarios();
 #endif
     std::printf("checks=%d failures=%d\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

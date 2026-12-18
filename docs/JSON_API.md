@@ -132,7 +132,19 @@
 **`schema`**
 
 - Без аргументов: `{ "schemas": ["envelope", "error", "status", "..."] }`.
-- С аргументами: `data` — JSON Schema-документ (объект с `$schema`, `type`, `properties` и т.д.) для указанной команды/сущности.
+- С аргументами: `data` — JSON Schema-документ (объект с `$schema`, `type`, `properties` и т.д.) для указанной команды/сущности. Для каждой схемы команды (кроме `envelope` и `error`) добавлено верхнеуровневое поле `arguments` (аннотация, не входящая в валидируемые данные).
+
+
+Машиночитаемая схема аргументов CLI (`arguments`):
+
+| Поле | Тип | Описание |
+|---|---|---|
+| `positionals` | object | `min`, `max` (если не variadic), `variadic`, `items`: массив описаний `{name, type, required, description}` с возможными `enum`/`format`. |
+| `options` | object | Словарь «имя опции → JSON-схема значения»: `type` (`string`/`integer`/`number`/`boolean`), `description`, при необходимости `minimum`, `default`, `format`, `enum`. |
+| `required_options` | array of string | Обязательные опции команды (например, `--output` для `config backup`). |
+| `variants` | array of objects | Альтернативные формы вызова: `{positionals: [имена], required_options: [опции]}` (для `config set` и `history log`). |
+
+Пример: `motor-cli schema config set --compact` возвращает схему данных с `arguments`, описывающим `<section> <name> <value>` и вариант `<section> --params-file <file>`.
 
 **`help`** — не JSON (человекочитаемый текст); для машинного получения справки используйте `commands` и `schema`.
 

@@ -1,1 +1,64 @@
-{"api_version":"1.0","command":"schema","data":{"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":true,"properties":{"devices":{"type":"array"},"repository":{"type":"string"}},"title":"history devices data","type":"object"},"ok":true}
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "arguments": {
+    "options": {
+      "--compact": {
+        "description": "Компактный JSON без лишних пробелов.",
+        "type": "boolean"
+      },
+      "--help": {
+        "description": "Показать справку; вывод не является JSON.",
+        "type": "boolean"
+      },
+      "--history-dir": {
+        "description": "Каталог локального офлайн-репозитория Git-истории.",
+        "type": "string"
+      },
+      "--json": {
+        "description": "Явно запросить JSON-вывод (формат по умолчанию).",
+        "type": "boolean"
+      },
+      "--reason": {
+        "description": "Причина обращения к истории для сообщения коммита.",
+        "type": "string"
+      },
+      "--request-id": {
+        "description": "Идентификатор запроса для группировки коммитов истории.",
+        "type": "string"
+      },
+      "--request-text": {
+        "description": "Формулировка запроса владельца для сообщения коммита истории.",
+        "type": "string"
+      },
+      "--verbose": {
+        "description": "Диагностические сообщения в stderr.",
+        "type": "boolean"
+      },
+      "--version": {
+        "description": "То же, что команда version (JSON).",
+        "type": "boolean"
+      },
+      "-h": {
+        "description": "Краткий алиас --help.",
+        "type": "boolean"
+      }
+    },
+    "positionals": {
+      "items": [],
+      "max": 0,
+      "min": 0,
+      "variadic": false
+    }
+  },
+  "properties": {
+    "devices": {
+      "type": "array"
+    },
+    "repository": {
+      "type": "string"
+    }
+  },
+  "title": "history devices data",
+  "type": "object"
+}

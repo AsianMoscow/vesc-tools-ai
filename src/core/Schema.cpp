@@ -24,7 +24,7 @@ static QJsonObject ref(const QString &name) {
     return obj({{QStringLiteral("$ref"), QStringLiteral("#/$defs/") + name}});
 }
 
-QJsonObject get(const QString &name) {
+static QJsonObject getBase(const QString &name) {
     if (name == QStringLiteral("envelope")) {
         return obj({
             {QStringLiteral("$schema"), QStringLiteral("https://json-schema.org/draft/2020-12/schema")},
@@ -295,6 +295,262 @@ QJsonObject get(const QString &name) {
         return schemaObj(name + QStringLiteral(" data"), props);
     }
     return QJsonObject();
+}
+
+static QJsonObject optionDef(const QString &type, const QString &description,
+                             const QJsonObject &extra = {}) {
+    QJsonObject o;
+    o.insert(QStringLiteral("type"), type);
+    o.insert(QStringLiteral("description"), description);
+    for (auto it = extra.constBegin(); it != extra.constEnd(); ++it) o.insert(it.key(), it.value());
+    return o;
+}
+
+static QJsonObject positionalDef(const QString &name, bool required, const QString &description,
+                                 const QJsonObject &extra = {}) {
+    QJsonObject o;
+    o.insert(QStringLiteral("name"), name);
+    o.insert(QStringLiteral("type"), QStringLiteral("string"));
+    o.insert(QStringLiteral("required"), required);
+    o.insert(QStringLiteral("description"), description);
+    for (auto it = extra.constBegin(); it != extra.constEnd(); ++it) o.insert(it.key(), it.value());
+    return o;
+}
+
+static QJsonObject positionalList(int min, int max, const QJsonArray &items, bool variadic = false) {
+    QJsonObject o;
+    o.insert(QStringLiteral("min"), min);
+    if (!variadic) o.insert(QStringLiteral("max"), max);
+    o.insert(QStringLiteral("variadic"), variadic);
+    o.insert(QStringLiteral("items"), items);
+    return o;
+}
+
+static QJsonObject variantDef(const QJsonArray &positionals, const QJsonArray &requiredOptions) {
+    QJsonObject o;
+    o.insert(QStringLiteral("positionals"), positionals);
+    o.insert(QStringLiteral("required_options"), requiredOptions);
+    return o;
+}
+
+QJsonObject argumentsFor(const QString &name) {
+    QJsonObject options;
+    QJsonArray requiredOptions;
+    QJsonObject result;
+    if (name == QStringLiteral("envelope") || name == QStringLiteral("error")) return result;
+
+    auto addCommon = [&]() {
+        options.insert(QStringLiteral("--json"), optionDef(QStringLiteral("boolean"),
+            QStringLiteral("Явно запросить JSON-вывод (формат по умолчанию).")));
+        options.insert(QStringLiteral("--compact"), optionDef(QStringLiteral("boolean"),
+            QStringLiteral("Компактный JSON без лишних пробелов.")));
+        options.insert(QStringLiteral("--verbose"), optionDef(QStringLiteral("boolean"),
+            QStringLiteral("Диагностические сообщения в stderr.")));
+        options.insert(QStringLiteral("--help"), optionDef(QStringLiteral("boolean"),
+            QStringLiteral("Показать справку; вывод не является JSON.")));
+        options.insert(QStringLiteral("-h"), optionDef(QStringLiteral("boolean"),
+            QStringLiteral("Краткий алиас --help.")));
+        options.insert(QStringLiteral("--version"), optionDef(QStringLiteral("boolean"),
+            QStringLiteral("То же, что команда version (JSON).")));
+    };
+    auto addDevice = [&]() {
+        options.insert(QStringLiteral("--port"), optionDef(QStringLiteral("string"),
+            QStringLiteral("Последовательный порт (например, COM5 или /dev/ttyACM0). Если не указан — автоопределение."),
+            QJsonObject{{QStringLiteral("minLength"), 1}}));
+        options.insert(QStringLiteral("--can-id"), optionDef(QStringLiteral("integer"),
+            QStringLiteral("Неотрицательный CAN ID для forwarding."),
+            QJsonObject{{QStringLiteral("minimum"), 0}}));
+        options.insert(QStringLiteral("--timeout"), optionDef(QStringLiteral("integer"),
+            QStringLiteral("Таймаут операций с устройством, мс."),
+            QJsonObject{{QStringLiteral("minimum"), 1}, {QStringLiteral("default"), 2000}}));
+    };
+    auto addRequest = [&]() {
+        options.insert(QStringLiteral("--request-id"), optionDef(QStringLiteral("string"),
+            QStringLiteral("Идентификатор запроса для группировки BEFORE/AFTER-коммитов истории.")));
+        options.insert(QStringLiteral("--request-text"), optionDef(QStringLiteral("string"),
+            QStringLiteral("Формулировка запроса владельца для сообщения коммита истории.")));
+        options.insert(QStringLiteral("--reason"), optionDef(QStringLiteral("string"),
+            QStringLiteral("Причина изменения/обращения к устройству для сообщения коммита.")));
+        options.insert(QStringLiteral("--history-dir"), optionDef(QStringLiteral("string"),
+            QStringLiteral("Каталог локального офлайн-репозитория Git-истории.")));
+    };
+    auto addHistory = [&]() {
+        options.insert(QStringLiteral("--request-id"), optionDef(QStringLiteral("string"),
+            QStringLiteral("Идентификатор запроса для группировки коммитов истории.")));
+        options.insert(QStringLiteral("--request-text"), optionDef(QStringLiteral("string"),
+            QStringLiteral("Формулировка запроса владельца для сообщения коммита истории.")));
+        options.insert(QStringLiteral("--reason"), optionDef(QStringLiteral("string"),
+            QStringLiteral("Причина обращения к истории для сообщения коммита.")));
+        options.insert(QStringLiteral("--history-dir"), optionDef(QStringLiteral("string"),
+            QStringLiteral("Каталог локального офлайн-репозитория Git-истории.")));
+    };
+    auto addDryRun = [&]() {
+        options.insert(QStringLiteral("--dry-run"), optionDef(QStringLiteral("boolean"),
+            QStringLiteral("Предварительный просмотр без записи (режим по умолчанию).")));
+        options.insert(QStringLiteral("--apply"), optionDef(QStringLiteral("boolean"),
+            QStringLiteral("Явно применить изменения к контроллеру.")));
+    };
+    auto addSections = [&]() {
+        options.insert(QStringLiteral("--sections"), optionDef(QStringLiteral("string"),
+            QStringLiteral("Список секций через запятую: motor, app, custom.")));
+    };
+    QJsonArray sectionEnum{QStringLiteral("motor"), QStringLiteral("app"), QStringLiteral("custom")};
+    QJsonArray noPositions;
+    QJsonObject noPos = positionalList(0, 0, QJsonArray{});
+
+    QJsonArray pos;
+    QJsonObject posObj = noPos;
+    QJsonArray variants;
+
+    if (name == QStringLiteral("help")) {
+        addCommon();
+        posObj = positionalList(0, 0, QJsonArray{positionalDef(QStringLiteral("command"), false,
+            QStringLiteral("Имя команды для подробной справки."))}, true);
+    } else if (name == QStringLiteral("schema")) {
+        addCommon();
+        posObj = positionalList(0, 0, QJsonArray{positionalDef(QStringLiteral("name"), false,
+            QStringLiteral("Имя схемы (например: status, config set, history log)."))}, true);
+    } else if (name == QStringLiteral("scan")) {
+        addCommon(); addDevice(); addRequest();
+    } else if (name == QStringLiteral("info") || name == QStringLiteral("status") ||
+               name == QStringLiteral("faults") || name == QStringLiteral("diagnostics") ||
+               name == QStringLiteral("monitor") || name == QStringLiteral("can scan")) {
+        addCommon(); addDevice(); addRequest();
+        if (name == QStringLiteral("can scan")) requiredOptions.append(QStringLiteral("--port"));
+        if (name == QStringLiteral("status") || name == QStringLiteral("monitor")) {
+            options.insert(QStringLiteral("--fields"), optionDef(QStringLiteral("string"),
+                QStringLiteral("Список полей через запятую для ограничения вывода.")));
+        }
+        if (name == QStringLiteral("monitor")) {
+            options.insert(QStringLiteral("--interval"), optionDef(QStringLiteral("integer"),
+                QStringLiteral("Период опроса, мс."),
+                QJsonObject{{QStringLiteral("minimum"), 1}, {QStringLiteral("default"), 100}}));
+            options.insert(QStringLiteral("--duration"), optionDef(QStringLiteral("number"),
+                QStringLiteral("Длительность потока, секунды (> 0)."),
+                QJsonObject{{QStringLiteral("exclusiveMinimum"), 0}}));
+            options.insert(QStringLiteral("--count"), optionDef(QStringLiteral("integer"),
+                QStringLiteral("Количество сэмплов (> 0)."),
+                QJsonObject{{QStringLiteral("minimum"), 1}}));
+            options.insert(QStringLiteral("--output"), optionDef(QStringLiteral("string"),
+                QStringLiteral("Файл для дополнительной записи JSONL."),
+                QJsonObject{{QStringLiteral("format"), QStringLiteral("path")}}));
+        }
+    } else if (name.startsWith(QStringLiteral("config "))) {
+        addCommon(); addDevice(); addRequest();
+        if (name == QStringLiteral("config get")) {
+            posObj = positionalList(1, 2, QJsonArray{
+                positionalDef(QStringLiteral("section"), true,
+                    QStringLiteral("Секция конфигурации."), QJsonObject{{QStringLiteral("enum"), sectionEnum}}),
+                positionalDef(QStringLiteral("name"), false,
+                    QStringLiteral("Каноническое имя параметра; если не указано — все параметры секции."))
+            });
+        } else if (name == QStringLiteral("config list")) {
+            posObj = positionalList(1, 1, QJsonArray{
+                positionalDef(QStringLiteral("section"), true,
+                    QStringLiteral("Секция конфигурации."), QJsonObject{{QStringLiteral("enum"), sectionEnum}})
+            });
+        } else if (name == QStringLiteral("config describe")) {
+            posObj = positionalList(2, 2, QJsonArray{
+                positionalDef(QStringLiteral("section"), true,
+                    QStringLiteral("Секция конфигурации."), QJsonObject{{QStringLiteral("enum"), sectionEnum}}),
+                positionalDef(QStringLiteral("name"), true, QStringLiteral("Каноническое имя параметра."))
+            });
+        } else if (name == QStringLiteral("config set")) {
+            posObj = positionalList(1, 3, QJsonArray{
+                positionalDef(QStringLiteral("section"), true,
+                    QStringLiteral("Секция конфигурации."), QJsonObject{{QStringLiteral("enum"), sectionEnum}}),
+                positionalDef(QStringLiteral("name"), false, QStringLiteral("Каноническое имя параметра.")),
+                positionalDef(QStringLiteral("value"), false, QStringLiteral("Новое значение в каноническом представлении."))
+            });
+            options.insert(QStringLiteral("--params-file"), optionDef(QStringLiteral("string"),
+                QStringLiteral("JSON-файл с объектом {имя_параметра: значение}; альтернатива <name> <value>."),
+                QJsonObject{{QStringLiteral("format"), QStringLiteral("path")}}));
+            addDryRun();
+            variants.append(variantDef(QJsonArray{QStringLiteral("section"), QStringLiteral("name"), QStringLiteral("value")}, QJsonArray{}));
+            variants.append(variantDef(QJsonArray{QStringLiteral("section")}, QJsonArray{QStringLiteral("--params-file")}));
+        } else if (name == QStringLiteral("config backup")) {
+            options.insert(QStringLiteral("--output"), optionDef(QStringLiteral("string"),
+                QStringLiteral("Файл резервной копии."),
+                QJsonObject{{QStringLiteral("format"), QStringLiteral("path")}}));
+            addSections();
+            requiredOptions.append(QStringLiteral("--output"));
+        } else if (name == QStringLiteral("config diff")) {
+            posObj = positionalList(1, 1, QJsonArray{
+                positionalDef(QStringLiteral("backup"), true, QStringLiteral("Файл резервной копии."),
+                    QJsonObject{{QStringLiteral("format"), QStringLiteral("path")}})
+            });
+            addSections();
+        } else if (name == QStringLiteral("config restore")) {
+            posObj = positionalList(1, 1, QJsonArray{
+                positionalDef(QStringLiteral("backup"), true, QStringLiteral("Файл резервной копии."),
+                    QJsonObject{{QStringLiteral("format"), QStringLiteral("path")}})
+            });
+            addSections(); addDryRun();
+        }
+    } else if (name.startsWith(QStringLiteral("history "))) {
+        addCommon(); addHistory();
+        if (name == QStringLiteral("history log")) {
+            options.insert(QStringLiteral("--branch"), optionDef(QStringLiteral("string"),
+                QStringLiteral("Полное имя ветки истории.")));
+            options.insert(QStringLiteral("--uuid"), optionDef(QStringLiteral("string"),
+                QStringLiteral("UUID устройства (вместе с позиционной секцией).")));
+            posObj = positionalList(0, 1, QJsonArray{
+                positionalDef(QStringLiteral("section"), false,
+                    QStringLiteral("Секция конфигурации при использовании --uuid."),
+                    QJsonObject{{QStringLiteral("enum"), sectionEnum}})
+            });
+            variants.append(variantDef(QJsonArray{}, QJsonArray{QStringLiteral("--branch")}));
+            variants.append(variantDef(QJsonArray{QStringLiteral("section")}, QJsonArray{QStringLiteral("--uuid")}));
+        } else if (name == QStringLiteral("history snapshot") || name == QStringLiteral("history restore")) {
+            addDevice(); addRequest();
+            if (name == QStringLiteral("history restore")) {
+                options.insert(QStringLiteral("--commit"), optionDef(QStringLiteral("string"),
+                    QStringLiteral("Хеш коммита истории для восстановления.")));
+                addSections(); addDryRun();
+                requiredOptions.append(QStringLiteral("--commit"));
+            }
+        } else {
+            if (name == QStringLiteral("history show") || name == QStringLiteral("history restore") ||
+                name == QStringLiteral("history export")) {
+                options.insert(QStringLiteral("--commit"), optionDef(QStringLiteral("string"),
+                    QStringLiteral("Хеш коммита истории.")));
+            }
+            if (name == QStringLiteral("history show") || name == QStringLiteral("history export")) {
+                requiredOptions.append(QStringLiteral("--commit"));
+            }
+            if (name == QStringLiteral("history export")) {
+                options.insert(QStringLiteral("--output"), optionDef(QStringLiteral("string"),
+                    QStringLiteral("Файл для экспорта снимка конфигурации."),
+                    QJsonObject{{QStringLiteral("format"), QStringLiteral("path")}}));
+                requiredOptions.append(QStringLiteral("--output"));
+            }
+            if (name == QStringLiteral("history diff")) {
+                options.insert(QStringLiteral("--from"), optionDef(QStringLiteral("string"),
+                    QStringLiteral("Исходный коммит.")));
+                options.insert(QStringLiteral("--to"), optionDef(QStringLiteral("string"),
+                    QStringLiteral("Конечный коммит.")));
+                requiredOptions.append(QStringLiteral("--from"));
+                requiredOptions.append(QStringLiteral("--to"));
+            }
+        }
+    } else {
+        // version, commands, capabilities, ports
+        addCommon();
+    }
+
+    result.insert(QStringLiteral("positionals"), posObj);
+    result.insert(QStringLiteral("options"), options);
+    if (!requiredOptions.isEmpty()) result.insert(QStringLiteral("required_options"), requiredOptions);
+    if (!variants.isEmpty()) result.insert(QStringLiteral("variants"), variants);
+    return result;
+}
+
+QJsonObject get(const QString &name) {
+    QJsonObject schema = getBase(name);
+    if (!schema.isEmpty() && name != QStringLiteral("envelope") && name != QStringLiteral("error")) {
+        schema.insert(QStringLiteral("arguments"), argumentsFor(name));
+    }
+    return schema;
 }
 
 QStringList names() {

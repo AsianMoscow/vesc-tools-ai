@@ -1,6 +1,40 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": true,
+  "arguments": {
+    "options": {
+      "--compact": {
+        "description": "Компактный JSON без лишних пробелов.",
+        "type": "boolean"
+      },
+      "--help": {
+        "description": "Показать справку; вывод не является JSON.",
+        "type": "boolean"
+      },
+      "--json": {
+        "description": "Явно запросить JSON-вывод (формат по умолчанию).",
+        "type": "boolean"
+      },
+      "--verbose": {
+        "description": "Диагностические сообщения в stderr.",
+        "type": "boolean"
+      },
+      "--version": {
+        "description": "То же, что команда version (JSON).",
+        "type": "boolean"
+      },
+      "-h": {
+        "description": "Краткий алиас --help.",
+        "type": "boolean"
+      }
+    },
+    "positionals": {
+      "items": [],
+      "max": 0,
+      "min": 0,
+      "variadic": false
+    }
+  },
   "properties": {
     "name": {
       "const": "motor-cli"

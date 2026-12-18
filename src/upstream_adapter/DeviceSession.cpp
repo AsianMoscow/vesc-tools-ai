@@ -238,12 +238,14 @@ void DeviceSession::readAppConfig(ConfigParams *config, int timeoutMs) {
 static void writeConfigGeneric(DeviceSession *self, Commands *commands, ConfigParams *config,
                                bool motor, int timeoutMs) {
     bool got = false;
+    QString ackText;
     QEventLoop loop;
     self->setActiveLoop(&loop);
     QTimer timer;
     timer.setSingleShot(true);
     QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
-    auto c1 = QObject::connect(commands, &Commands::ackReceived, &loop, [&](QString) {
+    auto c1 = QObject::connect(commands, &Commands::ackReceived, &loop, [&](QString ack) {
+        ackText = ack;
         got = true;
         loop.quit();
     });
@@ -254,8 +256,14 @@ static void writeConfigGeneric(DeviceSession *self, Commands *commands, ConfigPa
     self->setActiveLoop(nullptr);
     QObject::disconnect(c1);
     timer.stop();
-    if (!got) self->failWaitPublic(motor ? QStringLiteral("motor configuration write") : QStringLiteral("app configuration write"),
-                                   timeoutMs, self->lostMessage());
+    const QString operation = motor ? QStringLiteral("motor configuration write") : QStringLiteral("app configuration write");
+    if (!got) self->failWaitPublic(operation, timeoutMs, self->lostMessage());
+    if (!ackText.contains(QStringLiteral("OK"), Qt::CaseInsensitive)) {
+        throw AppError(ErrorCode::WriteFailed,
+                       QStringLiteral("Controller rejected %1: %2").arg(operation, ackText),
+                       QJsonObject{{QStringLiteral("operation"), operation},
+                                   {QStringLiteral("ack"), ackText}});
+    }
     Q_UNUSED(config);
 }
 

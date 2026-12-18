@@ -35,13 +35,40 @@
 | `motor-cli help [command...]` | Человекочитаемая справка. |
 | `motor-cli commands` | Машиночитаемый список команд: имя, назначение, изменяет ли устройство, нужен ли контроллер. |
 | `motor-cli capabilities` | Доступные возможности сборки (диагностика, конфигурация, запись, CAN, monitor и т.п.). |
-| `motor-cli schema [command...]` | JSON Schema конверта/данных/ошибок. Без аргументов — список доступных схем; с аргументами — конкретная схема (например, `schema status`, `schema config get`, `schema error`). |
+| `motor-cli schema [command...]` | JSON Schema конверта/данных/ошибок. Без аргументов — список доступных схем; с аргументами — конкретная схема (например, `schema status`, `schema config get`, `schema error`). Для схем команд верхнеуровневое поле `arguments` содержит машиночитаемое описание позиционных аргументов, опций, обязательных опций и вариантов вызова. |
 
 Пример:
 
 ```bash
 motor-cli schema config set
 ```
+
+Структура объекта `arguments` (дополнение API 1.0, не меняющее поле `data`):
+
+```json
+{
+  "positionals": {
+    "min": 1,
+    "max": 3,
+    "variadic": false,
+    "items": [
+      {"name": "section", "type": "string", "required": true, "enum": ["motor", "app", "custom"]}
+    ]
+  },
+  "options": {
+    "--params-file": {"type": "string", "format": "path"},
+    "--dry-run": {"type": "boolean"},
+    "--apply": {"type": "boolean"}
+  },
+  "required_options": [],
+  "variants": [
+    {"positionals": ["section", "name", "value"], "required_options": []},
+    {"positionals": ["section"], "required_options": ["--params-file"]}
+  ]
+}
+```
+
+`required_options` и `variants` присутствуют только там, где есть обязательные опции или альтернативные формы вызова (`config set`, `history log`).
 
 ## 4. Обнаружение и подключение
 

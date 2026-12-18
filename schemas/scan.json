@@ -1,6 +1,72 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": true,
+  "arguments": {
+    "options": {
+      "--can-id": {
+        "description": "Неотрицательный CAN ID для forwarding.",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "--compact": {
+        "description": "Компактный JSON без лишних пробелов.",
+        "type": "boolean"
+      },
+      "--help": {
+        "description": "Показать справку; вывод не является JSON.",
+        "type": "boolean"
+      },
+      "--history-dir": {
+        "description": "Каталог локального офлайн-репозитория Git-истории.",
+        "type": "string"
+      },
+      "--json": {
+        "description": "Явно запросить JSON-вывод (формат по умолчанию).",
+        "type": "boolean"
+      },
+      "--port": {
+        "description": "Последовательный порт (например, COM5 или /dev/ttyACM0). Если не указан — автоопределение.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "--reason": {
+        "description": "Причина изменения/обращения к устройству для сообщения коммита.",
+        "type": "string"
+      },
+      "--request-id": {
+        "description": "Идентификатор запроса для группировки BEFORE/AFTER-коммитов истории.",
+        "type": "string"
+      },
+      "--request-text": {
+        "description": "Формулировка запроса владельца для сообщения коммита истории.",
+        "type": "string"
+      },
+      "--timeout": {
+        "default": 2000,
+        "description": "Таймаут операций с устройством, мс.",
+        "minimum": 1,
+        "type": "integer"
+      },
+      "--verbose": {
+        "description": "Диагностические сообщения в stderr.",
+        "type": "boolean"
+      },
+      "--version": {
+        "description": "То же, что команда version (JSON).",
+        "type": "boolean"
+      },
+      "-h": {
+        "description": "Краткий алиас --help.",
+        "type": "boolean"
+      }
+    },
+    "positionals": {
+      "items": [],
+      "max": 0,
+      "min": 0,
+      "variadic": false
+    }
+  },
   "properties": {
     "devices": {
       "items": {
