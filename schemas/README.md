@@ -8,6 +8,7 @@
 | `error.json` | Конверт ошибки |
 | `version.json`, `capabilities.json`, `commands.json`, `ports.json`, `scan.json`, `info.json`, `can_scan.json` | Команды без конфигурации |
 | `status.json`, `faults.json`, `diagnostics.json`, `monitor.json` | Диагностика, телеметрия, JSONL-строки |
+| `history_init.json`, `history_snapshot.json`, `history_devices.json`, `history_branches.json`, `history_log.json`, `history_show.json`, `history_diff.json`, `history_restore.json`, `history_verify.json`, `history_export.json` | Локальная Git-история конфигурации |
 | `config_get.json`, `config_list.json`, `config_describe.json`, `config_set.json`, `config_backup.json`, `config_diff.json`, `config_restore.json` | Команды конфигурации |
 
 Перегенерация после изменения `src/core/Schema.cpp`:

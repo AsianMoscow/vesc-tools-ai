@@ -1,0 +1,1 @@
+{"api_version":"1.0","command":"schema","data":{"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":true,"properties":{"commit":{"type":"string"},"file":{"type":"string"}},"title":"history export data","type":"object"},"ok":true}

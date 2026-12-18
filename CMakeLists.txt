@@ -98,6 +98,7 @@ set(APP_SOURCES
     src/upstream_adapter/UpstreamShims.cpp
     src/upstream_adapter/DeviceSession.cpp
     src/configuration/ConfigService.cpp
+    src/history/HistoryService.cpp
     src/cli/App.cpp
 )
 
@@ -130,6 +131,7 @@ target_include_directories(motor-cli PRIVATE
     "${CMAKE_SOURCE_DIR}/src/transport"
     "${CMAKE_SOURCE_DIR}/src/upstream_adapter"
     "${CMAKE_SOURCE_DIR}/src/configuration"
+    "${CMAKE_SOURCE_DIR}/src/history"
     "${GEN_UPSTREAM}"
     "${UPSTREAM_DIR}"
     "${UPSTREAM_DIR}/lzokay"
@@ -161,6 +163,7 @@ if(MOTOR_CLI_BUILD_TESTS)
         src/upstream_adapter/DeviceSession.cpp
         src/upstream_adapter/UpstreamShims.cpp
         src/configuration/ConfigService.cpp
+        src/history/HistoryService.cpp
         "${GEN_DIR}/config_resources.qrc"
     )
     target_include_directories(motor-cli-tests PRIVATE
@@ -169,6 +172,7 @@ if(MOTOR_CLI_BUILD_TESTS)
         "${CMAKE_SOURCE_DIR}/src/transport"
         "${CMAKE_SOURCE_DIR}/src/upstream_adapter"
         "${CMAKE_SOURCE_DIR}/src/configuration"
+        "${CMAKE_SOURCE_DIR}/src/history"
         "${GEN_UPSTREAM}"
         "${UPSTREAM_DIR}"
         "${UPSTREAM_DIR}/lzokay"

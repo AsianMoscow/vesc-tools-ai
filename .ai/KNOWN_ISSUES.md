@@ -21,6 +21,7 @@
 | KI-014 | medium | open | Custom Configuration не проверена на реальном устройстве | Метаданные загружаются через `COMM_GET_CUSTOM_CONFIG_XML`, чтение/запись через custom-команды; fake-тесты не покрывают custom (у fake `customConfigNum=0`) | Проверить на прошивке с `customConfigNum>0`; при отсутствии поддержки ожидается `UNSUPPORTED_FIRMWARE`/`INVALID_CONFIGURATION` |
 | KI-015 | info | open | Нативная Windows-сборка PowerShell-скриптами не запускалась | Скрипты `scripts/build.ps1`/`test.ps1` подготовлены, но проверены только Linux-сборка и кросс-сборка `.exe` | Запустить на Windows с Qt `msvc2022_64` и Visual Studio Build Tools |
 | KI-016 | low | open | Схемы аргументов CLI не выделены в отдельные JSON Schema | `schema <cmd>` возвращает схему данных команды; описание аргументов остаётся в `docs/CLI.md` (`AI-003` не завершена) | При необходимости добавить объект `arguments` в схемы/справочник |
+| KI-017 | medium | open | Локальная Git-история требует внешний `git`; на Windows/оборудовании не проверялась | Без `git` в `PATH` команды с обращением к устройству завершатся `INTERNAL_ERROR` до подключения; сценарий `history` не проверен на Windows-хосте и реальном контроллере (`TEST-015`) | Убедиться в наличии `git` на целевом Windows-хосте; проверить `history init/snapshot/log/verify/restore` по `docs/GIT_HISTORY.md` и закрыть `TEST-015` |
 
 ## Шаблон для новой записи
 

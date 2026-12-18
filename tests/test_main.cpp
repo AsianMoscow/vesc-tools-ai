@@ -495,6 +495,9 @@ static QJsonObject findConfigParam(const QJsonArray &params, const QString &name
 }
 
 static void testCliEndToEnd() {
+    QTemporaryDir historyDir;
+    CHECK(historyDir.isValid(), "history temp dir created");
+    qputenv("MOTOR_CLI_HISTORY_DIR", historyDir.path().toUtf8());
     PtyFakeDevice dev;
     CHECK(dev.isValid(), "pty fake device created");
     if (!dev.isValid()) return;
@@ -562,8 +565,65 @@ static void testCliEndToEnd() {
         CHECK(applyData.value(QStringLiteral("applied")).toBool() && applyData.value(QStringLiteral("verified")).toBool(), "CLI apply flags");
         QString autoBackup = applyData.value(QStringLiteral("backup")).toString();
         CHECK(QFile::exists(autoBackup), "CLI auto backup exists");
+        QJsonObject historyObj = applyData.value(QStringLiteral("history")).toObject();
+        QString beforeCommit = historyObj.value(QStringLiteral("before_commits")).toObject().value(QStringLiteral("motor")).toString();
+        QString afterCommit = historyObj.value(QStringLiteral("after_commits")).toObject().value(QStringLiteral("motor")).toString();
+        CHECK(beforeCommit.size() == 40, "history BEFORE commit recorded");
+        CHECK(afterCommit.size() == 40 && afterCommit != beforeCommit, "history AFTER commit recorded");
+        CliResult branches = dev.run({QStringLiteral("history"), QStringLiteral("branches"), QStringLiteral("--compact")});
+        CHECK(branches.exitCode == 0, "history branches exit 0");
+        QJsonArray branchList = branches.doc.object().value(QStringLiteral("data")).toObject().value(QStringLiteral("branches")).toArray();
+        bool hasMotorBranch = false;
+        for (const QJsonValue &bv : branchList) {
+            if (bv.toObject().value(QStringLiteral("branch")).toString() == QStringLiteral("device/0102030405060708090a0b0c/motor")) hasMotorBranch = true;
+        }
+        CHECK(hasMotorBranch, "history branch per device UUID and section");
+        CliResult logRes = dev.run({QStringLiteral("history"), QStringLiteral("log"), QStringLiteral("--uuid"), QStringLiteral("0102030405060708090a0b0c"),
+                                    QStringLiteral("motor"), QStringLiteral("--compact")});
+        CHECK(logRes.exitCode == 0, "history log exit 0");
+        QJsonArray commits = logRes.doc.object().value(QStringLiteral("data")).toObject().value(QStringLiteral("commits")).toArray();
+        CHECK(commits.size() >= 2, "history log has BEFORE and AFTER commits");
+        bool detailedMessage = false;
+        for (const QJsonValue &cv : commits) {
+            QString msg = cv.toObject().value(QStringLiteral("message")).toString();
+            if (msg.contains(QStringLiteral("ЗАПРОС ПОЛЬЗОВАТЕЛЯ")) && msg.contains(QStringLiteral("ИЗМЕНЁННЫЕ ПАРАМЕТРЫ")) &&
+                msg.contains(QStringLiteral("ПОСЛЕДСТВИЯ И РИСКИ")) && msg.contains(QStringLiteral("ВОССТАНОВЛЕНИЕ"))) detailedMessage = true;
+        }
+        CHECK(detailedMessage, "history commit message is detailed");
+        CliResult verifyRes = dev.run({QStringLiteral("history"), QStringLiteral("verify"), QStringLiteral("--compact")});
+        CHECK(verifyRes.exitCode == 0 && verifyRes.doc.object().value(QStringLiteral("data")).toObject().value(QStringLiteral("valid")).toBool(),
+              "history verify reports valid repository");
+        QString exportFile = dir.filePath(QStringLiteral("history-export.json"));
+        CliResult expRes = dev.run({QStringLiteral("history"), QStringLiteral("export"), QStringLiteral("--commit"), afterCommit,
+                                    QStringLiteral("--output"), exportFile, QStringLiteral("--compact")});
+        CHECK(expRes.exitCode == 0 && QFile::exists(exportFile), "history export creates file");
+        CliResult histDiff = dev.run({QStringLiteral("history"), QStringLiteral("diff"), QStringLiteral("--from"), beforeCommit,
+                                      QStringLiteral("--to"), afterCommit, QStringLiteral("--compact")});
+        CHECK(histDiff.exitCode == 0 && !histDiff.doc.object().value(QStringLiteral("data")).toObject().value(QStringLiteral("changes")).toArray().isEmpty(),
+              "history diff reports changed parameters");
+        CliResult histRestore = dev.run({QStringLiteral("history"), QStringLiteral("restore"), QStringLiteral("--commit"), beforeCommit,
+                                         QStringLiteral("--port"), port, QStringLiteral("--compact")});
+        CHECK(histRestore.exitCode == 0, "history restore dry-run exit 0");
         CliResult afterSet = dev.run({QStringLiteral("config"), QStringLiteral("get"), QStringLiteral("motor"), target, QStringLiteral("--port"), port, QStringLiteral("--compact")});
         CHECK(afterSet.doc.object().value(QStringLiteral("data")).toObject().value(QStringLiteral("value")).toString() == altValue, "CLI apply changed device");
+        CliResult diag = dev.run({QStringLiteral("status"), QStringLiteral("--port"), port, QStringLiteral("--request-id"),
+                                  QStringLiteral("diag-req-1"), QStringLiteral("--request-text"), QStringLiteral("Проверить статус"),
+                                  QStringLiteral("--reason"), QStringLiteral("Плановая диагностика"), QStringLiteral("--compact")});
+        if (diag.exitCode != 0) std::fprintf(stderr, "diag failed: %s\n", diag.out.constData());
+        CHECK(diag.exitCode == 0, "CLI diagnostic command succeeds with history snapshot");
+        CliResult diagLog = dev.run({QStringLiteral("history"), QStringLiteral("log"), QStringLiteral("--uuid"),
+                                     QStringLiteral("0102030405060708090a0b0c"), QStringLiteral("motor"), QStringLiteral("--compact")});
+        QJsonArray diagCommits = diagLog.doc.object().value(QStringLiteral("data")).toObject().value(QStringLiteral("commits")).toArray();
+        bool foundDiag = false;
+        for (const QJsonValue &cv : diagCommits) {
+            QString msg = cv.toObject().value(QStringLiteral("message")).toString();
+            if (msg.contains(QStringLiteral("diag-req-1")) && msg.contains(QStringLiteral("Проверить статус")) &&
+                msg.contains(QStringLiteral("Плановая диагностика"))) foundDiag = true;
+        }
+        CHECK(foundDiag, "diagnostic command creates mandatory detailed history commit");
+        CliResult historySchema = dev.run({QStringLiteral("schema"), QStringLiteral("history"), QStringLiteral("log"), QStringLiteral("--compact")});
+        CHECK(historySchema.exitCode == 0 && !historySchema.doc.object().value(QStringLiteral("data")).toObject().value(QStringLiteral("properties")).toObject().isEmpty(),
+              "history log schema has properties");
 
         CliResult backup = dev.run({QStringLiteral("config"), QStringLiteral("backup"), QStringLiteral("--output"), dir.filePath(QStringLiteral("backup.json")), QStringLiteral("--sections"), QStringLiteral("motor"), QStringLiteral("--port"), port, QStringLiteral("--json")});
         CHECK(backup.exitCode == 0 && QFile::exists(dir.filePath(QStringLiteral("backup.json"))), "CLI config backup creates file");

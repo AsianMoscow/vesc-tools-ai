@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-12-18 — Локальная Git-история конфигурации
+
+**Задачи:** `ARCH-007`, `ARCH-008`, `BUILD-009`, `CLI-010`, `CLI-011`, `CONF-013`…`CONF-016`, `WRITE-012`…`WRITE-015`, `AI-011`…`AI-013`, `TEST-012`…`TEST-014` — выполнены; `TEST-015` — blocked (`KI-017`). Итого: done 117, todo 2, blocked 6 (всего 125).
+
+**Что сделано:**
+
+- Добавлен `src/history/HistoryService.{h,cpp}`: офлайн-репозиторий Git через `QProcess` и plumbing (`hash-object`, временный индекс, `write-tree`, `commit-tree`, `update-ref`), ветки `device/<uuid>/<section>`, снимки `config.xml`/`config.json`/`device.json`/`request.json`/`checksums.json` (SHA-256), подробные русские сообщения коммитов.
+- Интегрировано в `src/cli/App.cpp`: обязательные `BEFORE`-коммиты для `config *`, `info`, `status`, `faults`, `diagnostics`, `monitor`, `history snapshot`; `AFTER`-коммиты после успешного `--apply`; группировка по `request_id`; `EXTERNAL_CHANGE`; 10 команд `history` (init/snapshot/devices/branches/log/show/diff/restore/verify/export); опции `--history-dir`, `--request-id`, `--request-text`, `--reason`; `history` в JSON-ответе изменяющих команд.
+- Добавлены схемы `schemas/history_*.json` (10 файлов) и ветка `Schema::get()` для `history *`; обновлены `docs/GIT_HISTORY.md`, `docs/COMMIT_FORMAT.md`, `examples/history.md`, `examples/rollback.md`, `docs/CLI.md`, `docs/JSON_API.md`, `docs/SAFETY.md`, `docs/AI_GUIDE.md`, `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `docs/PROJECT.md`, `docs/BUILD.md`, `schemas/README.md`, `AGENTS.md`.
+- Тесты расширены до **100 проверок, 0 ошибок**: BEFORE/AFTER-коммиты, ветки, подробное сообщение, `history log/diff/verify/export`, `history restore` dry-run, обязательный снимок диагностической команды, схема `history log`.
+
+**Как проверено:** Linux-сборка и `LD_LIBRARY_PATH=... ./build-linux/motor-cli-tests` → `checks=100 failures=0`; сгенерированы 10 схем `history_*`; подготовлена кросс-сборка Windows с новым модулем.
+
+**Что не сделано / заблокировано:** `TEST-015` — проверка истории на Windows и реальном контроллере (`KI-017`); `AI-003`, `TEST-011`, а также прежние блокеры `BUILD-008`, `CONN-009`, `CONF-003`, `TEST-005`, `TEST-010` остаются открытыми.
+
+---
+
 ## 2026-12-18 — Подключение upstream, MVP CLI, сборка и автоматические тесты
 
 **Задачи:** `SRC-001`…`SRC-008`, `ARCH-001`…`ARCH-006`, `BUILD-001`…`BUILD-007` — выполнены; `CLI-001`…`CLI-009`, `CONN-001`…`CONN-008`, `CONN-010`, `DIAG-001`…`DIAG-012`, `CONF-001`, `CONF-002`, `CONF-004`…`CONF-012`, `WRITE-001`…`WRITE-011`, `AI-001`, `AI-002`, `AI-004`…`AI-010`, `TEST-001`…`TEST-004`, `TEST-006`…`TEST-009` — выполнены. `BUILD-008`, `CONN-009`, `CONF-003`, `TEST-005`, `TEST-010` — blocked; `AI-003`, `TEST-011` — todo. Итого: done 98, todo 2, blocked 5.

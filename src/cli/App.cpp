@@ -3,6 +3,7 @@
 #include "Error.h"
 #include "Json.h"
 #include "Schema.h"
+#include "HistoryService.h"
 #include "SerialTransport.h"
 #include <QCoreApplication>
 #include <QDateTime>
@@ -12,10 +13,13 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
+#include <QCryptographicHash>
 #include <QJsonObject>
 #include <QJsonParseError>
+#include <QTemporaryDir>
 #include <QSerialPortInfo>
 #include <QTimer>
+#include <QUuid>
 #include <atomic>
 #include <cmath>
 #include <csignal>
@@ -35,7 +39,12 @@ static bool isValueOption(const QString &name) {
     return isGlobalValueOption(name) || name == QStringLiteral("--fields") ||
            name == QStringLiteral("--interval") || name == QStringLiteral("--duration") ||
            name == QStringLiteral("--count") || name == QStringLiteral("--output") ||
-           name == QStringLiteral("--params-file") || name == QStringLiteral("--sections");
+           name == QStringLiteral("--params-file") || name == QStringLiteral("--sections") ||
+           name == QStringLiteral("--request-id") || name == QStringLiteral("--request-text") ||
+           name == QStringLiteral("--reason") || name == QStringLiteral("--history-dir") ||
+           name == QStringLiteral("--commit") || name == QStringLiteral("--from") ||
+           name == QStringLiteral("--to") || name == QStringLiteral("--branch") ||
+           name == QStringLiteral("--uuid");
 }
 
 static bool isFlagOption(const QString &name) {
@@ -155,6 +164,31 @@ static Options parseOptions(const QStringList &args) {
                 o.paramsFile = value; o.hasParamsFile = true;
             } else if (name == QStringLiteral("--sections")) {
                 o.sections = parseList(value, name); o.hasSections = true;
+            } else if (name == QStringLiteral("--request-id")) {
+                if (value.isEmpty()) argError(QStringLiteral("Option --request-id requires a non-empty value"));
+                o.requestId = value; o.hasRequestId = true;
+            } else if (name == QStringLiteral("--request-text")) {
+                o.requestText = value; o.hasRequestText = true;
+            } else if (name == QStringLiteral("--reason")) {
+                o.reason = value; o.hasReason = true;
+            } else if (name == QStringLiteral("--history-dir")) {
+                if (value.isEmpty()) argError(QStringLiteral("Option --history-dir requires a non-empty value"));
+                o.historyDir = value; o.hasHistoryDir = true;
+            } else if (name == QStringLiteral("--commit")) {
+                if (value.isEmpty()) argError(QStringLiteral("Option --commit requires a non-empty value"));
+                o.commit = value; o.hasCommit = true;
+            } else if (name == QStringLiteral("--from")) {
+                if (value.isEmpty()) argError(QStringLiteral("Option --from requires a non-empty value"));
+                o.fromCommit = value; o.hasFrom = true;
+            } else if (name == QStringLiteral("--to")) {
+                if (value.isEmpty()) argError(QStringLiteral("Option --to requires a non-empty value"));
+                o.toCommit = value; o.hasTo = true;
+            } else if (name == QStringLiteral("--branch")) {
+                if (value.isEmpty()) argError(QStringLiteral("Option --branch requires a non-empty value"));
+                o.branch = value; o.hasBranch = true;
+            } else if (name == QStringLiteral("--uuid")) {
+                if (value.isEmpty()) argError(QStringLiteral("Option --uuid requires a non-empty value"));
+                o.uuid = value; o.hasUuid = true;
             }
             o.usedOptions.append(name);
             continue;
@@ -454,9 +488,114 @@ int App::runMonitor(DeviceSession &session, const Options &opts) {
     return exitCode;
 }
 
+static QJsonObject flattenParameters(const QJsonObject &getJson) {
+    QJsonObject params;
+    const QJsonObject wrapped = getJson.value(QStringLiteral("parameters")).toObject();
+    for (auto it = wrapped.constBegin(); it != wrapped.constEnd(); ++it) {
+        params.insert(it.key(), it.value().toObject().value(QStringLiteral("value")));
+    }
+    return params;
+}
+
+static QJsonArray parameterDiff(const QJsonObject &before, const QJsonObject &after) {
+    QJsonArray changes;
+    for (auto it = before.constBegin(); it != before.constEnd(); ++it) {
+        if (!after.contains(it.key()) || after.value(it.key()) != it.value()) {
+            QJsonObject c;
+            c.insert(QStringLiteral("name"), it.key());
+            c.insert(QStringLiteral("old"), it.value());
+            c.insert(QStringLiteral("new"), after.value(it.key()));
+            changes.append(c);
+        }
+    }
+    for (auto it = after.constBegin(); it != after.constEnd(); ++it) {
+        if (!before.contains(it.key())) {
+            QJsonObject c;
+            c.insert(QStringLiteral("name"), it.key());
+            c.insert(QStringLiteral("old"), QJsonValue::Null);
+            c.insert(QStringLiteral("new"), it.value());
+            changes.append(c);
+        }
+    }
+    return changes;
+}
+
+static QString ensureRequestId(const Options &opts) {
+    if (opts.hasRequestId && !opts.requestId.trimmed().isEmpty()) return opts.requestId.trimmed();
+    const QString unique = QUuid::createUuid().toString(QUuid::WithoutBraces).left(8);
+    return QStringLiteral("REQ-%1-%2").arg(QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMddTHHmmsszzz")), unique);
+}
+
 int App::runConfig(const QString &sub, const Options &opts, const QStringList &args) {
     auto session = connectDevice(opts);
     ConfigService svc(session.get(), opts.timeoutMs);
+
+    const QString requestId = ensureRequestId(opts);
+    HistoryService history(opts.hasHistoryDir ? opts.historyDir : QString());
+    QJsonObject historyData;
+    historyData.insert(QStringLiteral("request_id"), requestId);
+
+    // Mandatory BEFORE snapshot for every supported section of this controller.
+    svc.ensureMetadata();
+    QStringList supported{QStringLiteral("motor"), QStringLiteral("app")};
+    if (svc.hasCustom()) supported.append(QStringLiteral("custom"));
+    QJsonObject beforeCommits;
+    for (const QString &sec : supported) {
+        const QJsonObject lastReq = history.lastRequest(session->info().uuid, sec);
+        if (lastReq.value(QStringLiteral("request_id")).toString() == requestId && !lastReq.isEmpty()) {
+            const QString head = history.branchHead(history.branchName(session->info().uuid, sec));
+            beforeCommits.insert(sec, head);
+            continue;
+        }
+        svc.readSection(sec);
+        const QJsonObject params = flattenParameters(svc.getJson(sec));
+        QJsonArray externalChanges;
+        const QJsonObject prev = history.lastSnapshot(session->info().uuid, sec);
+        if (!prev.isEmpty()) {
+            QJsonObject prevParams = prev;
+            prevParams.remove(QStringLiteral("_commit"));
+            externalChanges = parameterDiff(prevParams, params);
+        }
+        HistoryService::SnapshotInput in;
+        in.uuid = session->info().uuid;
+        in.section = sec;
+        in.firmwareVersion = session->info().firmwareVersion;
+        in.hardwareName = session->info().hardwareName;
+        in.xml = svc.xmlFor(sec, svc.live(sec));
+        in.parameters = params;
+        in.requestId = requestId;
+        in.requestText = opts.hasRequestText ? opts.requestText : QString();
+        in.reason = opts.hasReason ? opts.reason : QString();
+        in.action = QStringLiteral("Фиксация состояния перед операцией config %1").arg(sub);
+        in.phase = QStringLiteral("BEFORE");
+        in.changes = externalChanges;
+        in.result = externalChanges.isEmpty()
+                        ? QStringLiteral("Исходное состояние сохранено; запись не выполнялась")
+                        : QStringLiteral("Обнаружены изменения, выполненные вне агента (EXTERNAL_CHANGE)");
+        const QString commit = history.snapshot(in);
+        beforeCommits.insert(sec, commit);
+    }
+    historyData.insert(QStringLiteral("before_commits"), beforeCommits);
+
+    auto snapshotAfter = [&](const QString &sec, const QJsonArray &changes) -> QString {
+        const QJsonObject params = flattenParameters(svc.getJson(sec));
+        HistoryService::SnapshotInput in;
+        in.uuid = session->info().uuid;
+        in.section = sec;
+        in.firmwareVersion = session->info().firmwareVersion;
+        in.hardwareName = session->info().hardwareName;
+        in.xml = svc.xmlFor(sec, svc.live(sec));
+        in.parameters = params;
+        in.requestId = requestId;
+        in.requestText = opts.hasRequestText ? opts.requestText : QString();
+        in.reason = opts.hasReason ? opts.reason : QString();
+        in.action = QStringLiteral("Изменение настроек секции %1").arg(sec);
+        in.phase = QStringLiteral("AFTER");
+        in.changes = changes;
+        in.result = QStringLiteral("Запись выполнена и подтверждена контрольным чтением (SUCCESS)");
+        in.parentCommit = beforeCommits.value(sec).toString();
+        return history.snapshot(in);
+    };
 
     auto ensureSection = [&](const QString &sec) {
         if (!ConfigService::isValidSection(sec)) {
@@ -613,6 +752,10 @@ int App::runConfig(const QString &sub, const Options &opts, const QStringList &a
         entry.insert(QStringLiteral("result"), QStringLiteral("ok"));
         entry.insert(QStringLiteral("error_code"), QJsonValue(QJsonValue::Null));
         svc.appendJournal(entry);
+        QJsonObject afterCommits;
+        afterCommits.insert(section, snapshotAfter(section, changes));
+        historyData.insert(QStringLiteral("after_commits"), afterCommits);
+        data.insert(QStringLiteral("history"), historyData);
         data.insert(QStringLiteral("applied"), true);
         data.insert(QStringLiteral("backup"), backupPath);
         data.insert(QStringLiteral("verified"), true);
@@ -822,6 +965,13 @@ int App::runConfig(const QString &sub, const Options &opts, const QStringList &a
         entry.insert(QStringLiteral("result"), QStringLiteral("ok"));
         entry.insert(QStringLiteral("error_code"), QJsonValue(QJsonValue::Null));
         svc.appendJournal(entry);
+        QJsonObject afterCommits;
+        for (const QString &sec : selected) {
+            if (!sectionChanged.value(sec)) continue;
+            afterCommits.insert(sec, snapshotAfter(sec, changesBySection.value(sec)));
+        }
+        historyData.insert(QStringLiteral("after_commits"), afterCommits);
+        data.insert(QStringLiteral("history"), historyData);
         data.insert(QStringLiteral("applied"), true);
         data.insert(QStringLiteral("backup"), backupPath);
         data.insert(QStringLiteral("verified"), true);
@@ -833,16 +983,204 @@ int App::runConfig(const QString &sub, const Options &opts, const QStringList &a
 }
 
 
+static QJsonObject snapshotAllSupported(DeviceSession &session, ConfigService &svc, HistoryService &history,
+                                        const Options &opts, const QString &requestId, const QString &action) {
+    svc.ensureMetadata();
+    QStringList supported{QStringLiteral("motor"), QStringLiteral("app")};
+    if (svc.hasCustom()) supported.append(QStringLiteral("custom"));
+    QJsonObject commits;
+    for (const QString &sec : supported) {
+        const QJsonObject lastReq = history.lastRequest(session.info().uuid, sec);
+        if (!lastReq.isEmpty() && lastReq.value(QStringLiteral("request_id")).toString() == requestId) {
+            commits.insert(sec, history.branchHead(history.branchName(session.info().uuid, sec)));
+            continue;
+        }
+        svc.readSection(sec);
+        QJsonObject params = flattenParameters(svc.getJson(sec));
+        QJsonArray externalChanges;
+        const QJsonObject prev = history.lastSnapshot(session.info().uuid, sec);
+        if (!prev.isEmpty()) {
+            QJsonObject prevParams = prev;
+            prevParams.remove(QStringLiteral("_commit"));
+            externalChanges = parameterDiff(prevParams, params);
+        }
+        HistoryService::SnapshotInput in;
+        in.uuid = session.info().uuid;
+        in.section = sec;
+        in.firmwareVersion = session.info().firmwareVersion;
+        in.hardwareName = session.info().hardwareName;
+        in.xml = svc.xmlFor(sec, svc.live(sec));
+        in.parameters = params;
+        in.requestId = requestId;
+        in.requestText = opts.hasRequestText ? opts.requestText : QString();
+        in.reason = opts.hasReason ? opts.reason : QString();
+        in.action = action;
+        in.phase = QStringLiteral("BEFORE");
+        in.changes = externalChanges;
+        in.result = externalChanges.isEmpty()
+                        ? QStringLiteral("Исходное состояние сохранено; запись не выполнялась")
+                        : QStringLiteral("Обнаружены изменения, выполненные вне агента (EXTERNAL_CHANGE)");
+        commits.insert(sec, history.snapshot(in));
+    }
+    return commits;
+}
+
+int App::runHistory(const QString &sub, const Options &opts, const QStringList &args) {
+    HistoryService history(opts.hasHistoryDir ? opts.historyDir : QString());
+    const QString requestId = ensureRequestId(opts);
+    if (sub == QStringLiteral("init")) {
+        history.init();
+        QJsonObject data;
+        data.insert(QStringLiteral("repository"), history.rootPath());
+        data.insert(QStringLiteral("initialized"), true);
+        printJson(Json::successEnvelope(m_commandForErrors, data));
+        return 0;
+    }
+    if (sub == QStringLiteral("snapshot")) {
+        auto session = connectDevice(opts);
+        ConfigService svc(session.get(), opts.timeoutMs);
+        svc.ensureMetadata();
+        QStringList supported{QStringLiteral("motor"), QStringLiteral("app")};
+        if (svc.hasCustom()) supported.append(QStringLiteral("custom"));
+        QJsonObject commits;
+        for (const QString &sec : supported) {
+            const QJsonObject lastReq = history.lastRequest(session->info().uuid, sec);
+            if (!lastReq.isEmpty() && lastReq.value(QStringLiteral("request_id")).toString() == requestId) {
+                commits.insert(sec, history.branchHead(history.branchName(session->info().uuid, sec)));
+                continue;
+            }
+            svc.readSection(sec);
+            QJsonObject params = flattenParameters(svc.getJson(sec));
+            QJsonArray externalChanges;
+            const QJsonObject prev = history.lastSnapshot(session->info().uuid, sec);
+            if (!prev.isEmpty()) {
+                QJsonObject prevParams = prev;
+                prevParams.remove(QStringLiteral("_commit"));
+                externalChanges = parameterDiff(prevParams, params);
+            }
+            HistoryService::SnapshotInput in;
+            in.uuid = session->info().uuid;
+            in.section = sec;
+            in.firmwareVersion = session->info().firmwareVersion;
+            in.hardwareName = session->info().hardwareName;
+            in.xml = svc.xmlFor(sec, svc.live(sec));
+            in.parameters = params;
+            in.requestId = requestId;
+            in.requestText = opts.hasRequestText ? opts.requestText : QString();
+            in.reason = opts.hasReason ? opts.reason : QString();
+            in.action = QStringLiteral("Снимок состояния контроллера по запросу");
+            in.phase = QStringLiteral("BEFORE");
+            in.changes = externalChanges;
+            commits.insert(sec, history.snapshot(in));
+        }
+        QJsonObject data;
+        data.insert(QStringLiteral("repository"), history.rootPath());
+        data.insert(QStringLiteral("request_id"), requestId);
+        data.insert(QStringLiteral("uuid"), session->info().uuid);
+        data.insert(QStringLiteral("commits"), commits);
+        printJson(Json::successEnvelope(m_commandForErrors, data));
+        return 0;
+    }
+    if (sub == QStringLiteral("devices")) {
+        QJsonObject data;
+        data.insert(QStringLiteral("repository"), history.rootPath());
+        data.insert(QStringLiteral("devices"), history.devices());
+        printJson(Json::successEnvelope(m_commandForErrors, data));
+        return 0;
+    }
+    if (sub == QStringLiteral("branches")) {
+        QJsonObject data;
+        data.insert(QStringLiteral("repository"), history.rootPath());
+        data.insert(QStringLiteral("branches"), history.branches());
+        printJson(Json::successEnvelope(m_commandForErrors, data));
+        return 0;
+    }
+    if (sub == QStringLiteral("log")) {
+        QString branch = opts.hasBranch ? opts.branch : history.branchName(opts.uuid, args.at(0));
+        printJson(Json::successEnvelope(m_commandForErrors, history.log(branch)));
+        return 0;
+    }
+    if (sub == QStringLiteral("show")) {
+        printJson(Json::successEnvelope(m_commandForErrors, history.show(opts.commit)));
+        return 0;
+    }
+    if (sub == QStringLiteral("diff")) {
+        printJson(Json::successEnvelope(m_commandForErrors, history.diff(opts.fromCommit, opts.toCommit)));
+        return 0;
+    }
+    if (sub == QStringLiteral("verify")) {
+        printJson(Json::successEnvelope(m_commandForErrors, history.verify()));
+        return 0;
+    }
+    if (sub == QStringLiteral("export")) {
+        QString path = history.exportSnapshot(opts.commit, opts.output);
+        QJsonObject data;
+        data.insert(QStringLiteral("commit"), opts.commit);
+        data.insert(QStringLiteral("file"), path);
+        printJson(Json::successEnvelope(m_commandForErrors, data));
+        return 0;
+    }
+    if (sub == QStringLiteral("restore")) {
+        const QJsonObject shown = history.show(opts.commit);
+        const QJsonObject req = shown.value(QStringLiteral("request")).toObject();
+        const QJsonObject dev = shown.value(QStringLiteral("device")).toObject();
+        const QString section = req.value(QStringLiteral("section")).toString();
+        if (!ConfigService::isValidSection(section)) {
+            throw AppError(ErrorCode::InvalidArgument, QStringLiteral("History commit has no valid configuration section"),
+                           QJsonObject{{QStringLiteral("commit"), opts.commit}});
+        }
+        const QString xml = history.fileAt(opts.commit, QStringLiteral("config.xml"));
+        QJsonObject s;
+        s.insert(QStringLiteral("xml"), xml);
+        s.insert(QStringLiteral("sha256"), QString::fromLatin1(
+            QCryptographicHash::hash(xml.toUtf8(), QCryptographicHash::Sha256).toHex()));
+        QJsonObject device;
+        device.insert(QStringLiteral("uuid"), dev.value(QStringLiteral("uuid")));
+        device.insert(QStringLiteral("firmware_version"), dev.value(QStringLiteral("firmware_version")));
+        device.insert(QStringLiteral("hardware_name"), dev.value(QStringLiteral("hardware_name")));
+        QJsonObject root;
+        root.insert(QStringLiteral("format"), QStringLiteral("vesc-tools-ai-backup"));
+        root.insert(QStringLiteral("format_version"), 1);
+        root.insert(QStringLiteral("created_at"), Json::timestampUtc());
+        root.insert(QStringLiteral("device"), device);
+        root.insert(QStringLiteral("sections"), QJsonObject{{section, s}});
+        QTemporaryDir tmp;
+        if (!tmp.isValid()) throw AppError(ErrorCode::InternalError, QStringLiteral("Could not create temporary directory"));
+        const QString path = tmp.filePath(QStringLiteral("history-restore.json"));
+        QFile f(path);
+        if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate) || f.write(QJsonDocument(root).toJson(QJsonDocument::Indented)) < 0) {
+            throw AppError(ErrorCode::InternalError, QStringLiteral("Could not write temporary backup"));
+        }
+        f.close();
+        Options restoreOpts = opts;
+        if (!opts.hasSections) {
+            restoreOpts.hasSections = true;
+            restoreOpts.sections = QStringList{section};
+        }
+        return runConfig(QStringLiteral("restore"), restoreOpts, QStringList{path});
+    }
+    argError(QStringLiteral("Unknown history subcommand"));
+}
+
 static bool isAllowedSpecificOption(const QString &cmd, const QString &opt) {
     if (opt == QStringLiteral("--fields")) return cmd == QStringLiteral("status") || cmd == QStringLiteral("monitor");
     if (opt == QStringLiteral("--interval") || opt == QStringLiteral("--duration") ||
         opt == QStringLiteral("--count")) return cmd == QStringLiteral("monitor");
-    if (opt == QStringLiteral("--output")) return cmd == QStringLiteral("monitor") || cmd == QStringLiteral("config backup");
+    if (opt == QStringLiteral("--output")) return cmd == QStringLiteral("monitor") || cmd == QStringLiteral("config backup") || cmd == QStringLiteral("history export");
     if (opt == QStringLiteral("--params-file")) return cmd == QStringLiteral("config set");
     if (opt == QStringLiteral("--dry-run") || opt == QStringLiteral("--apply"))
-        return cmd == QStringLiteral("config set") || cmd == QStringLiteral("config restore");
+        return cmd == QStringLiteral("config set") || cmd == QStringLiteral("config restore") || cmd == QStringLiteral("history restore");
     if (opt == QStringLiteral("--sections"))
-        return cmd == QStringLiteral("config backup") || cmd == QStringLiteral("config diff") || cmd == QStringLiteral("config restore");
+        return cmd == QStringLiteral("config backup") || cmd == QStringLiteral("config diff") || cmd == QStringLiteral("config restore") || cmd == QStringLiteral("history restore");
+    if (opt == QStringLiteral("--request-id") || opt == QStringLiteral("--request-text") || opt == QStringLiteral("--reason") || opt == QStringLiteral("--history-dir"))
+        return cmd == QStringLiteral("config get") || cmd == QStringLiteral("config list") || cmd == QStringLiteral("config describe") ||
+               cmd == QStringLiteral("config set") || cmd == QStringLiteral("config backup") || cmd == QStringLiteral("config diff") ||
+               cmd == QStringLiteral("config restore") || cmd == QStringLiteral("info") || cmd == QStringLiteral("scan") ||
+               cmd == QStringLiteral("can scan") || cmd == QStringLiteral("status") || cmd == QStringLiteral("faults") ||
+               cmd == QStringLiteral("diagnostics") || cmd == QStringLiteral("monitor") || cmd.startsWith(QStringLiteral("history "));
+    if (opt == QStringLiteral("--commit")) return cmd == QStringLiteral("history show") || cmd == QStringLiteral("history restore") || cmd == QStringLiteral("history export");
+    if (opt == QStringLiteral("--from") || opt == QStringLiteral("--to")) return cmd == QStringLiteral("history diff");
+    if (opt == QStringLiteral("--branch") || opt == QStringLiteral("--uuid")) return cmd == QStringLiteral("history log");
     return false;
 }
 
@@ -880,6 +1218,23 @@ int App::dispatch(const Options &opts) {
         }
         cmd = QStringLiteral("config ") + configSub;
         args = p.mid(2);
+    } else if (p.at(0) == QStringLiteral("history")) {
+        if (p.size() < 2) {
+            m_commandForErrors = QStringLiteral("history");
+            argError(QStringLiteral("history requires a subcommand"));
+        }
+        static const QStringList hsubs = {QStringLiteral("init"), QStringLiteral("snapshot"), QStringLiteral("devices"),
+                                          QStringLiteral("branches"), QStringLiteral("log"), QStringLiteral("show"),
+                                          QStringLiteral("diff"), QStringLiteral("restore"), QStringLiteral("verify"),
+                                          QStringLiteral("export")};
+        configSub = p.at(1);
+        if (!hsubs.contains(configSub)) {
+            m_commandForErrors = QStringLiteral("history");
+            argError(QStringLiteral("Unknown history subcommand: %1").arg(configSub),
+                     QJsonObject{{QStringLiteral("subcommand"), configSub}});
+        }
+        cmd = QStringLiteral("history ") + configSub;
+        args = p.mid(2);
     } else if (p.at(0) == QStringLiteral("can")) {
         if (p.size() < 2 || p.at(1) != QStringLiteral("scan")) {
             m_commandForErrors = QStringLiteral("can");
@@ -899,7 +1254,11 @@ int App::dispatch(const Options &opts) {
         QStringLiteral("can scan"), QStringLiteral("status"), QStringLiteral("faults"), QStringLiteral("diagnostics"),
         QStringLiteral("monitor"), QStringLiteral("config get"), QStringLiteral("config list"),
         QStringLiteral("config describe"), QStringLiteral("config set"), QStringLiteral("config backup"),
-        QStringLiteral("config diff"), QStringLiteral("config restore")
+        QStringLiteral("config diff"), QStringLiteral("config restore"),
+        QStringLiteral("history init"), QStringLiteral("history snapshot"), QStringLiteral("history devices"),
+        QStringLiteral("history branches"), QStringLiteral("history log"), QStringLiteral("history show"),
+        QStringLiteral("history diff"), QStringLiteral("history restore"), QStringLiteral("history verify"),
+        QStringLiteral("history export")
     };
     if (!validCommands.contains(cmd)) {
         argError(QStringLiteral("Unknown command: %1").arg(cmd), QJsonObject{{QStringLiteral("command"), cmd}});
@@ -936,6 +1295,31 @@ int App::dispatch(const Options &opts) {
         }
     } else if (cmd == QStringLiteral("config diff") || cmd == QStringLiteral("config restore")) {
         requireExact(1);
+    } else if (cmd == QStringLiteral("history init") || cmd == QStringLiteral("history snapshot") ||
+               cmd == QStringLiteral("history devices") || cmd == QStringLiteral("history branches") ||
+               cmd == QStringLiteral("history verify") || cmd == QStringLiteral("history show") ||
+               cmd == QStringLiteral("history restore") ||
+               cmd == QStringLiteral("history diff") || cmd == QStringLiteral("history export")) {
+        requireExact(0);
+    }
+    if (cmd.startsWith(QStringLiteral("history "))) {
+        if (cmd == QStringLiteral("history log")) {
+            if (opts.hasBranch) {
+                requireExact(0);
+            } else if (opts.hasUuid) {
+                requireExact(1);
+            } else {
+                argError(QStringLiteral("history log requires --branch <name> or --uuid <uuid> <section>"));
+            }
+        }
+        if (cmd == QStringLiteral("history show") && !opts.hasCommit) argError(QStringLiteral("history show requires --commit <hash>"));
+        if (cmd == QStringLiteral("history diff") && (!opts.hasFrom || !opts.hasTo))
+            argError(QStringLiteral("history diff requires --from <hash> and --to <hash>"));
+        if (cmd == QStringLiteral("history restore") && !opts.hasCommit) argError(QStringLiteral("history restore requires --commit <hash>"));
+        if (cmd == QStringLiteral("history export")) {
+            if (!opts.hasCommit) argError(QStringLiteral("history export requires --commit <hash>"));
+            if (!opts.hasOutput) argError(QStringLiteral("history export requires --output <file>"));
+        }
     }
     if (cmd == QStringLiteral("can scan") && !opts.hasPort) {
         argError(QStringLiteral("can scan requires --port <device>"));
@@ -1039,8 +1423,15 @@ int App::dispatch(const Options &opts) {
         printJson(Json::successEnvelope(cmd, data));
         return 0;
     }
+    auto snapshotRequest = [&](DeviceSession &session) {
+        HistoryService history(opts.hasHistoryDir ? opts.historyDir : QString());
+        ConfigService svc(&session, opts.timeoutMs);
+        snapshotAllSupported(session, svc, history, opts, ensureRequestId(opts),
+                             QStringLiteral("Фиксация состояния перед командой %1").arg(cmd));
+    };
     if (cmd == QStringLiteral("info")) {
         auto session = connectDevice(opts);
+        snapshotRequest(*session);
         printJson(Json::successEnvelope(cmd, session->info().toJson()));
         return 0;
     }
@@ -1064,12 +1455,14 @@ int App::dispatch(const Options &opts) {
     }
     if (cmd == QStringLiteral("status")) {
         auto session = connectDevice(opts);
+        snapshotRequest(*session);
         MC_VALUES values = session->readValues(opts.timeoutMs);
         printJson(Json::successEnvelope(cmd, filterStatus(statusObject(values), selectedFields(opts))));
         return 0;
     }
     if (cmd == QStringLiteral("faults")) {
         auto session = connectDevice(opts);
+        snapshotRequest(*session);
         MC_VALUES values = session->readValues(opts.timeoutMs);
         QJsonObject data;
         data.insert(QStringLiteral("fault"), Commands::faultToStr(values.fault_code));
@@ -1078,6 +1471,7 @@ int App::dispatch(const Options &opts) {
     }
     if (cmd == QStringLiteral("diagnostics")) {
         auto session = connectDevice(opts);
+        snapshotRequest(*session);
         MC_VALUES values = session->readValues(opts.timeoutMs);
         QJsonObject full = statusObject(values);
         QJsonObject data;
@@ -1089,7 +1483,11 @@ int App::dispatch(const Options &opts) {
     }
     if (cmd == QStringLiteral("monitor")) {
         auto session = connectDevice(opts);
+        snapshotRequest(*session);
         return runMonitor(*session, opts);
+    }
+    if (cmd.startsWith(QStringLiteral("history "))) {
+        return runHistory(configSub, opts, args);
     }
     if (cmd.startsWith(QStringLiteral("config "))) {
         return runConfig(configSub, opts, args);

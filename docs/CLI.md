@@ -132,6 +132,25 @@ motor-cli config restore backups/board.json --apply
 
 Аргументы `<section>` и `<name>` регистрозависимы и соответствуют каноническим именам upstream. Проверка существования параметра выполняется до любых изменений.
 
+## 6.1. Локальная Git-история конфигурации
+
+CLI ведёт офлайн-репозиторий Git (по умолчанию `%LOCALAPPDATA%/vesc-tools-ai/config-history`, переменная `MOTOR_CLI_HISTORY_DIR`, опция `--history-dir`) с ветками `device/<uuid>/<section>` для каждой секции контроллера. Перед каждым обращением к устройству создаётся `BEFORE`-коммит, после успешного `--apply` — `AFTER`-коммит с подробным русским сообщением. Подробности — `docs/GIT_HISTORY.md` и `docs/COMMIT_FORMAT.md`.
+
+| Команда | Назначение |
+|---|---|
+| `motor-cli history init` | Создать локальный репозиторий истории. |
+| `motor-cli history snapshot --port <port>` | Создать `BEFORE`-снимки всех секций устройства. |
+| `motor-cli history devices` | Список контроллеров в истории. |
+| `motor-cli history branches` | Список веток `device/<uuid>/<section>`. |
+| `motor-cli history log (--branch <name> \| --uuid <uuid> <section>)` | Коммиты ветки. |
+| `motor-cli history show --commit <sha>` | Полный снимок коммита. |
+| `motor-cli history diff --from <sha> --to <sha>` | Различия параметров между коммитами. |
+| `motor-cli history restore --commit <sha> [--dry-run \| --apply] --port <port>` | Восстановление снимка через `config restore`. |
+| `motor-cli history verify` | Проверка репозитория и SHA-256. |
+| `motor-cli history export --commit <sha> --output <file>` | Экспорт снимка в JSON. |
+
+Опции `--request-id`, `--request-text`, `--reason`, `--history-dir` допустимы для команд конфигурации, чтения/диагностики устройства и `history snapshot`. Автоматически созданный `request_id` возвращается в `history.request_id` (для изменяющих команд); один запрос группирует все обращения с одинаковым `--request-id`.
+
 ## 7. Коды выхода
 
 | Код | Значение | Типичный код ошибки в JSON |
@@ -177,4 +196,5 @@ motor-cli config get motor l_current_max --port COM5
 - Форматы JSON и ошибок: `docs/JSON_API.md`.
 - Значения и резервные копии: `docs/CONFIGURATION.md`.
 - Правила безопасности: `docs/SAFETY.md`.
-- Задачи реализации: `.ai/TASKS.md` (группы `CLI-`, `CONN-`, `DIAG-`, `CONF-`, `WRITE-`, `AI-`).
+- История конфигурации: `docs/GIT_HISTORY.md`, `docs/COMMIT_FORMAT.md`.
+- Задачи реализации: `.ai/TASKS.md` (группы `CLI-`, `CONN-`, `DIAG-`, `CONF-`, `WRITE-`, `AI-`, `TEST-`).

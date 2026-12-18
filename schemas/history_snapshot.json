@@ -1,0 +1,1 @@
+{"api_version":"1.0","command":"schema","data":{"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":true,"properties":{"commits":{"type":"object"},"repository":{"type":"string"},"request_id":{"type":"string"},"uuid":{"type":"string"}},"title":"history snapshot data","type":"object"},"ok":true}

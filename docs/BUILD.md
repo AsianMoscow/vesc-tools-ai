@@ -40,6 +40,11 @@ git submodule update --init --recursive
 
 Оригинальный VESC Tool находится в `upstream/vesc_tool` и **не редактируется**. CMake копирует необходимые файлы в `build/generated/upstream` и применяет к ним патчи из `patches/upstream/` (см. `docs/UPSTREAM.md`). Для применения патчей в `PATH` должен быть `git`.
 
+## 3.1. Дополнительные требования
+
+- Для кросс-сборки/тестов на Linux нужен `git` (используется внешний CLI для локальной истории конфигурации).
+- На целевой Windows-машине также требуется установленный `git` в `PATH`; библиотека libgit2 не используется. Упаковка `git` в дистрибутив не входит (`KI-017`).
+
 ## 4. Сборка на Windows (целевой способ)
 
 Требуется Qt 6.12.0 `msvc2022_64` с модулем `qtserialport`, Visual Studio Build Tools (MSVC, Windows SDK) и CMake/Ninja.

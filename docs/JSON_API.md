@@ -408,6 +408,37 @@
 
 `backup` — автоматическая копия текущего состояния перед восстановлением. Поле `changes` — объект по затронутым секциям со списками изменений «устройство → копия» (`old` — текущее значение устройства, `new` — значение из копии, `type` — канонический тип). В dry-run: `dry_run: true`, `applied: false`, `backup: null`, `verified: null`; `changes` присутствует и позволяет оценить результат без записи. Если изменений нет: `applied: false`, `backup: null`, `verified: true`.
 
+## 4.1. История конфигурации (`history *`)
+
+Команды `history` возвращают в `data`:
+
+| Команда | Поля `data` |
+|---|---|
+| `history init` | `repository`, `initialized` |
+| `history snapshot` | `repository`, `request_id`, `uuid`, `commits` (`section -> sha`) |
+| `history devices` | `repository`, `devices` |
+| `history branches` | `repository`, `branches` (`branch`, `uuid`, `section`, `head`) |
+| `history log` | `branch`, `exists`, `commits` (`sha`, `message`, `timestamp`) |
+| `history show` | `commit`, `message`, `request`, `device`, `config`, `checksums` |
+| `history diff` | `from`, `to`, `changes`, `identical` |
+| `history verify` | `repository`, `valid`, `output`, `branches` |
+| `history export` | `commit`, `file` |
+| `history restore` | данные `config restore` + `history` (`request_id`, `before_commits`, `after_commits`) |
+
+Изменяющие команды `config set`/`config restore` (включая `history restore --apply`) включают в `data` объект `history`:
+
+```json
+{
+  "history": {
+    "request_id": "REQ-20261218T120000000Z-a1b2c3d4",
+    "before_commits": {"motor": "<sha>", "app": "<sha>"},
+    "after_commits": {"motor": "<sha>"}
+  }
+}
+```
+
+Схемы: `schemas/history_*.json`. Формат снимков и сообщений — `docs/GIT_HISTORY.md`, `docs/COMMIT_FORMAT.md`.
+
 ## 5. Примеры ошибок
 
 ```json

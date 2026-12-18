@@ -70,7 +70,8 @@ QJsonObject get(const QString &name) {
                 {QStringLiteral("configuration_write"), obj({{QStringLiteral("type"), QStringLiteral("boolean")}})},
                 {QStringLiteral("configuration_backup"), obj({{QStringLiteral("type"), QStringLiteral("boolean")}})},
                 {QStringLiteral("can_forwarding"), obj({{QStringLiteral("type"), QStringLiteral("boolean")}})},
-                {QStringLiteral("monitor"), obj({{QStringLiteral("type"), QStringLiteral("boolean")}})}
+                {QStringLiteral("monitor"), obj({{QStringLiteral("type"), QStringLiteral("boolean")}})},
+                {QStringLiteral("config_history"), obj({{QStringLiteral("type"), QStringLiteral("boolean")}})}
             }))}
         }), QJsonArray{QStringLiteral("features")});
     }
@@ -232,6 +233,67 @@ QJsonObject get(const QString &name) {
         });
         return schemaObj(name + QStringLiteral(" data"), props);
     }
+    if (name.startsWith(QStringLiteral("history "))) {
+        auto nullable = [](const QString &type) {
+            return obj({{QStringLiteral("type"), QJsonArray{type, QStringLiteral("null")}}});
+        };
+        QJsonObject props;
+        if (name == QStringLiteral("history init")) props = obj({
+            {QStringLiteral("repository"), obj({{QStringLiteral("type"), QStringLiteral("string")}})},
+            {QStringLiteral("initialized"), obj({{QStringLiteral("type"), QStringLiteral("boolean")}})}
+        });
+        else if (name == QStringLiteral("history snapshot")) props = obj({
+            {QStringLiteral("repository"), obj({{QStringLiteral("type"), QStringLiteral("string")}})},
+            {QStringLiteral("request_id"), obj({{QStringLiteral("type"), QStringLiteral("string")}})},
+            {QStringLiteral("uuid"), obj({{QStringLiteral("type"), QStringLiteral("string")}})},
+            {QStringLiteral("commits"), obj({{QStringLiteral("type"), QStringLiteral("object")}})}
+        });
+        else if (name == QStringLiteral("history devices") || name == QStringLiteral("history branches")) props = obj({
+            {QStringLiteral("repository"), obj({{QStringLiteral("type"), QStringLiteral("string")}})},
+            {name == QStringLiteral("history devices") ? QStringLiteral("devices") : QStringLiteral("branches"),
+             obj({{QStringLiteral("type"), QStringLiteral("array")}})}
+        });
+        else if (name == QStringLiteral("history log")) props = obj({
+            {QStringLiteral("branch"), obj({{QStringLiteral("type"), QStringLiteral("string")}})},
+            {QStringLiteral("exists"), obj({{QStringLiteral("type"), QStringLiteral("boolean")}})},
+            {QStringLiteral("commits"), obj({{QStringLiteral("type"), QStringLiteral("array")}})}
+        });
+        else if (name == QStringLiteral("history show")) props = obj({
+            {QStringLiteral("commit"), obj({{QStringLiteral("type"), QStringLiteral("string")}})},
+            {QStringLiteral("message"), obj({{QStringLiteral("type"), QStringLiteral("string")}})},
+            {QStringLiteral("request"), obj({{QStringLiteral("type"), QStringLiteral("object")}})},
+            {QStringLiteral("device"), obj({{QStringLiteral("type"), QStringLiteral("object")}})},
+            {QStringLiteral("config"), obj({{QStringLiteral("type"), QStringLiteral("object")}})},
+            {QStringLiteral("checksums"), obj({{QStringLiteral("type"), QStringLiteral("object")}})}
+        });
+        else if (name == QStringLiteral("history diff")) props = obj({
+            {QStringLiteral("from"), obj({{QStringLiteral("type"), QStringLiteral("string")}})},
+            {QStringLiteral("to"), obj({{QStringLiteral("type"), QStringLiteral("string")}})},
+            {QStringLiteral("changes"), obj({{QStringLiteral("type"), QStringLiteral("array")}})},
+            {QStringLiteral("identical"), obj({{QStringLiteral("type"), QStringLiteral("boolean")}})}
+        });
+        else if (name == QStringLiteral("history verify")) props = obj({
+            {QStringLiteral("repository"), obj({{QStringLiteral("type"), QStringLiteral("string")}})},
+            {QStringLiteral("valid"), obj({{QStringLiteral("type"), QStringLiteral("boolean")}})},
+            {QStringLiteral("output"), obj({{QStringLiteral("type"), QStringLiteral("string")}})},
+            {QStringLiteral("branches"), obj({{QStringLiteral("type"), QStringLiteral("array")}})}
+        });
+        else if (name == QStringLiteral("history export")) props = obj({
+            {QStringLiteral("commit"), obj({{QStringLiteral("type"), QStringLiteral("string")}})},
+            {QStringLiteral("file"), obj({{QStringLiteral("type"), QStringLiteral("string")}})}
+        });
+        else props = obj({
+            {QStringLiteral("dry_run"), obj({{QStringLiteral("type"), QStringLiteral("boolean")}})},
+            {QStringLiteral("applied"), obj({{QStringLiteral("type"), QStringLiteral("boolean")}})},
+            {QStringLiteral("source"), obj({{QStringLiteral("type"), QStringLiteral("string")}})},
+            {QStringLiteral("sections"), obj({{QStringLiteral("type"), QStringLiteral("array")}})},
+            {QStringLiteral("changes"), obj({{QStringLiteral("type"), QStringLiteral("object")}})},
+            {QStringLiteral("backup"), nullable(QStringLiteral("string"))},
+            {QStringLiteral("verified"), nullable(QStringLiteral("boolean"))},
+            {QStringLiteral("history"), obj({{QStringLiteral("type"), QStringLiteral("object")}})}
+        });
+        return schemaObj(name + QStringLiteral(" data"), props);
+    }
     return QJsonObject();
 }
 
@@ -241,7 +303,11 @@ QStringList names() {
             QStringLiteral("can scan"), QStringLiteral("status"), QStringLiteral("faults"), QStringLiteral("diagnostics"),
             QStringLiteral("monitor"), QStringLiteral("config get"), QStringLiteral("config list"),
             QStringLiteral("config describe"), QStringLiteral("config set"), QStringLiteral("config backup"),
-            QStringLiteral("config diff"), QStringLiteral("config restore")};
+            QStringLiteral("config diff"), QStringLiteral("config restore"),
+            QStringLiteral("history init"), QStringLiteral("history snapshot"), QStringLiteral("history devices"),
+            QStringLiteral("history branches"), QStringLiteral("history log"), QStringLiteral("history show"),
+            QStringLiteral("history diff"), QStringLiteral("history restore"), QStringLiteral("history verify"),
+            QStringLiteral("history export")};
 }
 
 bool has(const QString &name) { return names().contains(name); }
@@ -268,7 +334,17 @@ QJsonArray commandList() {
         {"config set", "Preview or apply configuration changes", true, true},
         {"config backup", "Save configuration sections to a backup file", true, false},
         {"config diff", "Compare device configuration with a backup", true, false},
-        {"config restore", "Preview or restore configuration sections", true, true}
+        {"config restore", "Preview or restore configuration sections", true, true},
+        {"history init", "Initialize local offline Git configuration history", false, false},
+        {"history snapshot", "Commit BEFORE snapshots for all device sections", true, false},
+        {"history devices", "List controllers recorded in local history", false, false},
+        {"history branches", "List history branches per controller and section", false, false},
+        {"history log", "Show commits of one history branch", false, false},
+        {"history show", "Show one history commit with configuration", false, false},
+        {"history diff", "Diff configuration between two history commits", false, false},
+        {"history restore", "Preview or restore configuration from a history commit", true, true},
+        {"history verify", "Verify history repository integrity and checksums", false, false},
+        {"history export", "Export one history commit to a JSON file", false, false}
     };
     QJsonArray arr;
     for (const auto &c : cmds) {
@@ -289,7 +365,8 @@ QJsonObject capabilities() {
         {QStringLiteral("configuration_write"), true},
         {QStringLiteral("configuration_backup"), true},
         {QStringLiteral("can_forwarding"), true},
-        {QStringLiteral("monitor"), true}
+        {QStringLiteral("monitor"), true},
+        {QStringLiteral("config_history"), true}
     })}});
 }
 

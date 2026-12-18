@@ -13,8 +13,8 @@
 | Стабильная ветка | `main` |
 | Версия API | `1.0` (контракт в `docs/CLI.md`, `docs/JSON_API.md`, схемы в `schemas/`) |
 | Upstream | `upstream/vesc_tool` @ `7bd5d0e7377a0db66b9ac73acc1580681d564a3f` (VESC Tool 8.00) |
-| Текущая фаза | MVP реализован; автоматические тесты проходят; остались задачи для оборудования/Windows и AI-схемы аргументов |
-| Задачи | 105 всего: **done — 98**, **todo — 2** (`AI-003`, `TEST-011`), **blocked — 5** (`BUILD-008`, `CONN-009`, `CONF-003`, `TEST-005`, `TEST-010`) |
+| Текущая фаза | MVP и локальная Git-история конфигурации реализованы; автоматические тесты проходят; остались задачи для оборудования/Windows и AI-схемы аргументов |
+| Задачи | 125 всего: **done — 117**, **todo — 2** (`AI-003`, `TEST-011`), **blocked — 6** (`BUILD-008`, `CONN-009`, `CONF-003`, `TEST-005`, `TEST-010`, `TEST-015`) |
 
 ## 2. Что сделано
 
@@ -22,7 +22,8 @@
 - Установлено локальное окружение сборки (clang 18/20, lld, CMake, Ninja, Qt 6.12.0 host и win64, `xwin`/Windows SDK 10.0.22621).
 - Реализован CLI `motor-cli` (20 команд, JSON/JSONL, коды выхода 0–10) поверх не-GUI компонентов upstream (`Packet`, `VByteArray`, `Commands`, `ConfigParams`) с собственным транспортом/адаптером.
 - Реализованы строгая валидация по метаданным прошивки, backup с SHA-256, auto-backup, diff, restore с проверкой UUID/прошивки, контрольное чтение, журнал изменений, `monitor`.
-- Собраны: Linux-бинарник и тесты (`85 проверок, 0 ошибок`), Windows PE `build-win/bin/motor-cli.exe`.
+- Реализована локальная офлайн Git-история (`HistoryService`, 10 команд `history`, ветки `device/<uuid>/<section>`, обязательные BEFORE/AFTER-коммиты, подробные сообщения, `EXTERNAL_CHANGE`, `history restore`). Для работы нужен `git` в `PATH`.
+- Собраны: Linux-бинарник и тесты (`100 проверок, 0 ошибок`), Windows PE `build-win/bin/motor-cli.exe`.
 - Сгенерированы `schemas/` (20 JSON Schema), скрипты сборки/тестов/упаковки, обновлены все документы и память агентов, добавлены `docs/AI_GUIDE.md` и `examples/`.
 
 ## 3. Блокеры и открытые вопросы
@@ -34,10 +35,11 @@
 - `KI-013`: restore нескольких секций не атомарен.
 - `KI-015`: PowerShell-скрипты на Windows не запускались.
 - `TEST-011`: приёмочный сценарий работы AI-агента не выполнялся.
+- `KI-017` (`TEST-015`): Git-история требует внешний `git` и не проверена на Windows/реальном контроллере.
 
 ## 4. Ключевые решения (полностью — `.ai/DECISIONS.md`)
 
-D-001…D-012 (базовые), D-013 (закрепление upstream и минимальное подмножество + патчи), D-014 (кросс-сборка Windows x64 на Linux), D-015 (CMake, Qt Core/Network/SerialPort, встроенные XML-метаданные), D-016 (формат restore/dry-run и журнала restore), D-017 (каталог данных, проверка auto-backup, неатомарный multi-section restore).
+D-001…D-012 (базовые), D-013 (закрепление upstream и минимальное подмножество + патчи), D-014 (кросс-сборка Windows x64 на Linux), D-015 (CMake, Qt Core/Network/SerialPort, встроенные XML-метаданные), D-016 (формат restore/dry-run и журнала restore), D-017 (каталог данных, проверка auto-backup, неатомарный multi-section restore), D-018 (локальная Git-история конфигурации).
 
 ## 5. Основные ограничения
 
@@ -61,12 +63,13 @@ D-001…D-012 (базовые), D-013 (закрепление upstream и мин
 | Безопасность | `docs/SAFETY.md` |
 | Сборка | `docs/BUILD.md` |
 | Тесты | `docs/TESTING.md` |
+| Git-история и формат коммитов | `docs/GIT_HISTORY.md`, `docs/COMMIT_FORMAT.md`, `examples/history.md`, `examples/rollback.md` |
 | Инструкции AI-агенту и примеры | `docs/AI_GUIDE.md`, `examples/` |
 | Задачи | `.ai/TASKS.md` |
 | Передача работы | `.ai/HANDOFF.md` |
 
 ## 7. Ближайший маршрут
 
-1. Без оборудования: `AI-003` (схема аргументов) и расширение тестов на `PROTOCOL_ERROR`/`WRITE_FAILED`/`VERIFICATION_FAILED` через CLI; `TEST-011`.
+1. Без оборудования: `AI-003` (схема аргументов), расширение negative-тестов и `TEST-011`.
 2. На Windows с DLL: завершить `BUILD-008`, проверить запуск `.exe` и PowerShell-скрипты (`KI-011`, `KI-015`).
 3. С контроллером: выполнить `TEST-005`, `TEST-010`, `CONN-009`, `CONF-003` по `docs/TESTING.md` и `docs/SAFETY.md`.
