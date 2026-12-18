@@ -13,8 +13,8 @@
 | Стабильная ветка | `main` |
 | Версия API | `1.0` (контракт в `docs/CLI.md`, `docs/JSON_API.md`, схемы в `schemas/`) |
 | Upstream | `upstream/vesc_tool` @ `7bd5d0e7377a0db66b9ac73acc1580681d564a3f` (VESC Tool 8.00) |
-| Текущая фаза | MVP, локальная Git-история, машиночитаемые схемы аргументов, нативная и переносимая Windows-сборка реализованы и проверены; открытые задачи требуют физического контроллера/CAN-стенда |
-| Задачи | 127 всего: **done — 122**, **todo — 0**, **blocked — 5** (`CONN-009`, `CONF-003`, `TEST-005`, `TEST-010`, `TEST-016`) |
+| Текущая фаза | MVP, локальная Git-история, машиночитаемые схемы аргументов, нативная и переносимая Windows-сборка реализованы и проверены; каталог сборки самодостаточен по DLL; открытые задачи требуют физического контроллера/CAN-стенда |
+| Задачи | 128 всего: **done — 123**, **todo — 0**, **blocked — 5** (`CONN-009`, `CONF-003`, `TEST-005`, `TEST-010`, `TEST-016`) |
 
 ## 2. Что сделано
 
@@ -25,6 +25,7 @@
 - Реализована локальная офлайн Git-история (`HistoryService`, 10 команд `history`, ветки `device/<uuid>/<section>`, обязательные BEFORE/AFTER-коммиты, подробные сообщения, `EXTERNAL_CHANGE`, `history restore`). Для работы нужен `git` в `PATH`.
 - Реализованы машиночитаемые схемы аргументов CLI (`arguments` в `schema <cmd>`) и negative-тесты `PROTOCOL_ERROR`/`WRITE_FAILED`/`VERIFICATION_FAILED`.
 - Собраны: Linux-бинарник и тесты (`146 проверок, 0 ошибок` на 2026-12-18), Windows PE `build-win/bin/motor-cli.exe`; нативная Windows-сборка MSVC (`build/bin/Release/motor-cli.exe` / Ninja `build/bin/motor-cli.exe`) и PowerShell-скрипты проверены (`85 проверок, 0 ошибок`, `BUILD-010`, `KI-015` закрыт). 2026-12-19: `BUILD-008` и `KI-011` закрыты — `scripts/package-win64.ps1` собирает `dist/motor-cli-win64` с Qt DLL, VC++ CRT и `icuuc.dll`, запуск проверен с урезанным `PATH`; `TEST-015` закрыта — добавлены 40 кроссплатформенных проверок `HistoryService` и offline-команд `history` (Windows: `125 проверок, 0 ошибок`), `TEST-016` заблокирована отсутствием контроллера. Установлены Git 2.55, Build Tools 2022 (MSVC 14.44, SDK 10.0.26100), CMake 4.4.4, Ninja 1.13.2, Qt 6.12.0 `msvc2022_64` с Qt Serial Port.
+- 2026-12-19 (`BUILD-011`, `D-022`): каталог Windows-сборки самодостаточен по DLL — CMake копирует Qt DLL рядом с `motor-cli.exe` и `motor-cli-tests.exe`, `scripts/build.ps1` добавляет CRT/ICU через общий `scripts/runtime-dlls.ps1`; `ctest` и ручной запуск exe работают без Qt `bin` в `PATH` (проверено, окно «Qt6SerialPort.dll не найден» устранено).
 - Сгенерированы `schemas/` (20 JSON Schema), скрипты сборки/тестов/упаковки, обновлены все документы и память агентов, добавлены `docs/AI_GUIDE.md` и `examples/`.
 
 ## 3. Блокеры и открытые вопросы
@@ -37,7 +38,7 @@
 
 ## 4. Ключевые решения (полностью — `.ai/DECISIONS.md`)
 
-D-001…D-012 (базовые), D-013 (закрепление upstream и минимальное подмножество + патчи), D-014 (кросс-сборка Windows x64 на Linux), D-015 (CMake, Qt Core/Network/SerialPort, встроенные XML-метаданные), D-016 (формат restore/dry-run и журнала restore), D-017 (каталог данных, проверка auto-backup, неатомарный multi-section restore), D-018 (локальная Git-история конфигурации), D-019 (схема аргументов CLI), D-020 (кроссплатформенные флаги CMake и PowerShell-скрипты Windows), D-021 (состав переносимой Windows-сборки и проверка Git-истории на хосте).
+D-001…D-012 (базовые), D-013 (закрепление upstream и минимальное подмножество + патчи), D-014 (кросс-сборка Windows x64 на Linux), D-015 (CMake, Qt Core/Network/SerialPort, встроенные XML-метаданные), D-016 (формат restore/dry-run и журнала restore), D-017 (каталог данных, проверка auto-backup, неатомарный multi-section restore), D-018 (локальная Git-история конфигурации), D-019 (схема аргументов CLI), D-020 (кроссплатформенные флаги CMake и PowerShell-скрипты Windows), D-021 (состав переносимой Windows-сборки и проверка Git-истории на хосте), D-022 (самодостаточный каталог Windows-сборки по runtime DLL).
 
 ## 5. Основные ограничения
 

@@ -4,6 +4,26 @@
 
 ---
 
+## 2026-12-19 — BUILD-011: самодостаточный каталог Windows-сборки по DLL
+
+**Задачи:** `BUILD-011` — выполнена. Итого: done 123, todo 0, blocked 5 (всего 128).
+
+**Что сделано:**
+- `CMakeLists.txt`: на `WIN32` post-build команда копирует `Qt6Core`/`Qt6Network`/`Qt6SerialPort` (актуальный вариант конфигурации через `$<TARGET_FILE:...>`) рядом с `motor-cli.exe` и `motor-cli-tests.exe`.
+- Добавлен `scripts/runtime-dlls.ps1` (поиск каталога VC++ CRT/DebugCRT, копирование CRT и `icuuc.dll`); используется в `scripts/build.ps1` и `scripts/package-win64.ps1`.
+- `scripts/build.ps1`: добавлен `-ExtraDllDir`, после сборки копирует CRT/ICU DLL в каталоги exe и тестов, проверяет наличие; добавлена проверка наличия `cmake` в `PATH`. `scripts/test.ps1` пробрасывает `-ExtraDllDir`.
+- Обновлены `docs/BUILD.md` (раздел 4, статус, частые проблемы), `.ai/*`; добавлено решение `D-022`.
+
+**Как проверено:**
+- `scripts\build.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"` — код 0; в `build/bin/Release` и `build/Release` лежат 8 DLL: `Qt6Core/Network/SerialPort.dll`, `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll`, `MSVCP140.dll`, `MSVCP140_1.dll`, `icuuc.dll`.
+- В консоли с `PATH` без Qt: `ctest --test-dir build -C Release --output-on-failure` — 1/1 passed; `build\bin\Release\motor-cli.exe version --compact` — код 0, валидный JSON (`windows-x64`).
+- `scripts\test.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"` — код 0, `ctest` 1/1 passed (125 проверок).
+- `scripts\package-win64.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"` — код 0, в `dist/motor-cli-win64` 11 файлов (общий helper не изменил состав).
+
+**Что не сделано:** `TEST-005`, `TEST-010`, `TEST-016`, `CONN-009`, `CONF-003` — требуют физического контроллера/CAN-стенда; Linux-прогон после добавления проверок истории не выполнялся.
+
+---
+
 ## 2026-12-19 — BUILD-008 и TEST-015: переносимая Windows-сборка и Git-история на Windows-хосте
 
 **Задачи:** `BUILD-008`, `TEST-015` — выполнены; закрыт `KI-011`; `KI-017` переведён в `blocked` (Windows-часть проверена, оборудование — нет); добавлена `TEST-016` (`blocked`, `KI-012`/`KI-017`). Итого: done 122, todo 0, blocked 5 (всего 127).

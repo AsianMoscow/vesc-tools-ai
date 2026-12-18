@@ -170,3 +170,11 @@
 - **Контекст:** для запуска `motor-cli.exe` на Windows без установленных Qt/Visual Studio нужны Qt DLL, VC++ runtime и ICU; Git-история ранее проверялась только через Linux PTY-тесты (`KI-011`, `KI-017`).
 - **Решение:** `scripts/package-win64.ps1` (и синхронизированный `scripts/package-win64.sh`) собирает `dist/motor-cli-win64`: `motor-cli.exe`, `LICENSE`, `NOTICES.md`, `Qt6Core/Network/SerialPort.dll` из Qt `bin`, `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll`, `MSVCP140.dll`, `MSVCP140_1.dll` из каталога VC++ Redistributable (или `-ExtraDllDir`), `icuuc.dll` из `-ExtraDllDir`/`System32`; при нехватке DLL создаётся `MISSING_RUNTIME.txt` и код возврата 1. Проверка истории на Windows-хосте выполняется кроссплатформенными автотестами `HistoryService` и offline-команд `history` с `--history-dir`; сценарий на реальном контроллере выделен в `TEST-016` (`KI-012`, `KI-017`).
 - **Последствия:** `BUILD-008` и `KI-011` закрыты; `TEST-015` закрыта в объёме Windows-хоста; `TEST-016` заблокирована отсутствием оборудования. Скрипт упаковки не заменяет проверку ограничений товарного знака перед публикацией бинарников.
+
+## D-022. Самодостаточный каталог Windows-сборки по runtime DLL
+
+- **Дата:** 2026-12-19.
+- **Статус:** Принято.
+- **Контекст:** при ручном запуске `ctest --test-dir build` или `motor-cli.exe`/`motor-cli-tests.exe` из `build` без Qt `bin` в `PATH` Windows показывал окно «Qt6SerialPort.dll не найден» (`BUILD-011`).
+- **Решение:** на `WIN32` CMake post-build командой копирует Qt DLL (`$<TARGET_FILE:Qt6::Core/Network/SerialPort>`, включая debug-варианты) рядом с `motor-cli.exe` и `motor-cli-tests.exe`; `scripts/build.ps1` после сборки копирует VC++ CRT (`VCRUNTIME140*.dll`, `MSVCP140*.dll` из Redistributable или `-ExtraDllDir`) и `icuuc.dll` (`-ExtraDllDir`/`System32`) в каталоги обоих exe через общий `scripts/runtime-dlls.ps1`. При отсутствии DLL сборка завершается ошибкой с перечнем. `test.ps1` пробрасывает `-ExtraDllDir`.
+- **Последствия:** `ctest` и ручной запуск exe из каталога сборки работают без Qt `bin` в `PATH`; `scripts/package-win64.ps1` использует тот же helper для CRT/ICU; временные артефакты `build/` и `dist/` в Git не коммитятся.

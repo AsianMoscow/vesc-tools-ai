@@ -8,9 +8,10 @@
 
 - MVP реализован: подмодуль upstream закреплён, CLI `motor-cli` (20 команд, JSON/JSONL), адаптер, конфигурация с backup/restore/diff/журналом, диагностика и `monitor`, тесты, схемы, скрипты и документация.
 - Добавлена локальная офлайн Git-история конфигурации: `HistoryService`, 10 команд `history`, ветки `device/<uuid>/<section>`, обязательные `BEFORE`/`AFTER`-коммиты для каждого запроса к контроллеру, подробные русские сообщения, `EXTERNAL_CHANGE`, `history restore`. Требуется `git` в `PATH`.
-- Задачи: **done — 122**, **todo — 0**, **blocked — 5** (`CONN-009`, `CONF-003`, `TEST-005`, `TEST-010`, `TEST-016`), всего 127.
+- Задачи: **done — 123**, **todo — 0**, **blocked — 5** (`CONN-009`, `CONF-003`, `TEST-005`, `TEST-010`, `TEST-016`), всего 128.
 - Проверено на Linux-хосте: `scripts/test.sh` → **146 проверок, 0 ошибок**, включая PTY-интеграцию реального CLI, Git-историю, схемы аргументов и negative-сценарии. Кросс-собран `build-win/bin/motor-cli.exe` (Windows x64 PE).
 - Проверено на Windows 11 (2026-12-19): нативная сборка MSVC 14.44 (Build Tools 2022, SDK 10.0.26100) + Qt 6.12.0 `msvc2022_64` с Qt Serial Port; `scripts/build.ps1` и `scripts/test.ps1` работают, `motor-cli-tests.exe` — **125 проверок, 0 ошибок** (включая 40 кроссплатформенных проверок Git-истории); Ninja-сборка и `ctest` проходят; `motor-cli.exe version/commands` возвращают валидный JSON. Закрыты `BUILD-010`, `KI-015`, `BUILD-008`, `KI-011`, `TEST-015`. `scripts/package-win64.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"` собирает `dist/motor-cli-win64` (exe, 3 Qt DLL, 4 CRT DLL, `icuuc.dll`, `LICENSE`, `NOTICES.md`); запуск с `PATH=C:\Windows\System32;C:\Windows` проверен (`version`/`commands`/`schema` — валидный JSON, код 0).
+- `BUILD-011`/`D-022` (2026-12-19): каталог сборки самодостаточен по DLL — Qt DLL копируются CMake post-build рядом с `motor-cli.exe` и `motor-cli-tests.exe`, CRT/ICU добавляет `scripts/build.ps1` (общий `scripts/runtime-dlls.ps1`); `ctest --test-dir build -C Release --output-on-failure` и `build\bin\Release\motor-cli.exe` работают без Qt `bin` в `PATH`.
 - На физическом оборудовании ничего не проверялось.
 
 ## 2. Окружение текущего сервера

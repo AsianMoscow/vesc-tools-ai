@@ -7,10 +7,10 @@
 | Исходники upstream | Подключены как подмодуль, закреплён коммит `7bd5d0e7377a0db66b9ac73acc1580681d564a3f` (VESC Tool 8.00) |
 | Компилятор и Qt | Проверены: MSVC 14.44.35207 (VS Build Tools 2022, Windows SDK 10.0.26100) + Qt 6.12.0 `msvc2022_64` с Qt Serial Port; кросс-сборка clang 20 + lld + `xwin` (Windows SDK 10.0.22621) + Qt 6.12.0 `win64_msvc2022_64`; Linux-хост clang 18 + Qt 6.12.0 `linux_gcc_64` |
 | CMake и структура сборки | Готовы: `CMakeLists.txt`, `cmake/toolchain-windows-x64.cmake`, патчи в `patches/upstream/` |
-| Скрипты PowerShell | `scripts/build.ps1`, `scripts/test.ps1` проверены на Windows 11 (CMake 4.4.4, Ninja 1.13.2, Visual Studio Build Tools 2022); `KI-015` закрыт |
-| Исполняемый файл `motor-cli.exe` | Собран нативно (`build/bin/Release/motor-cli.exe` генератором Visual Studio, `build/bin/motor-cli.exe` с Ninja) и кросс-сборкой (`build-win/bin/motor-cli.exe`, PE32+); `version`/`commands` проверены на Windows |
-| Проверка без GUI | На Windows: `motor-cli-tests` — 85 проверок, 0 ошибок (Release, MSVC); на Linux: 146 проверок, 0 ошибок; GUI-плагины не требуются. Для запуска `.exe` нужны Qt DLL в `PATH` или переносимая сборка (раздел 8) |
-| Переносимая сборка | Каталог `dist/motor-cli-win64` собирается скриптом упаковки, но пока не хватает runtime DLL (`KI-011`) |
+| Скрипты PowerShell | `scripts/build.ps1`, `scripts/test.ps1` проверены на Windows 11 (CMake 4.4.4, Ninja 1.13.2, Visual Studio Build Tools 2022); `KI-015` закрыт; `build.ps1` раскладывает runtime DLL рядом с exe и тестами (`BUILD-011`) |
+| Исполняемый файл `motor-cli.exe` | Собран нативно (`build/bin/Release/motor-cli.exe` генератором Visual Studio, `build/bin/motor-cli.exe` с Ninja) и кросс-сборкой (`build-win/bin/motor-cli.exe`, PE32+); `version`/`commands` проверены на Windows; каталог сборки самодостаточен по DLL |
+| Проверка без GUI | На Windows (2026-12-19): `motor-cli-tests` — 125 проверок, 0 ошибок (Release, MSVC), в том числе при запуске `ctest` и `.exe` без Qt `bin` в `PATH`; на Linux: 146 проверок, 0 ошибок (2026-12-18); GUI-плагины не требуются |
+| Переносимая сборка | Каталог `dist/motor-cli-win64` собирается `scripts/package-win64.ps1` (exe, Qt DLL, VC++ CRT, `icuuc.dll`, `LICENSE`, `NOTICES.md`) и проверен с урезанным `PATH`; `KI-011` закрыт |
 
 ## 2. Целевая платформа и окружение
 
@@ -66,8 +66,8 @@ ctest --test-dir build --output-on-failure
 
 | Скрипт | Назначение |
 |---|---|
-| `scripts/build.ps1` | Настройка и сборка (`-QtRoot <path>`, `-Config Release|Debug`, `-BuildDir build`) |
-| `scripts/test.ps1` | Сборка и запуск `motor-cli-tests` |
+| `scripts/build.ps1` | Настройка, сборка и раскладка runtime DLL (`-QtRoot <path>`, `-Config Release|Debug`, `-BuildDir build`, `-ExtraDllDir <path>`) |
+| `scripts/test.ps1` | Сборка и запуск `motor-cli-tests` (`-ExtraDllDir` передаётся в `build.ps1`) |
 
 Пример:
 
@@ -76,7 +76,7 @@ ctest --test-dir build --output-on-failure
 .\scripts\test.ps1 -QtRoot "C:/Qt/6.12.0/msvc2022_64"
 ```
 
-Скрипты не требуют предварительного `vcvars64.bat`: при чистом каталоге CMake выбирает доступный Visual Studio generator. `test.ps1` добавляет `<QtRoot>\bin` в `PATH`; для ручного запуска `motor-cli.exe` добавьте `C:\Qt\6.12.0\msvc2022_64\bin` в `PATH` или используйте переносимую сборку (`BUILD-008`).
+Скрипты не требуют предварительного `vcvars64.bat`: при чистом каталоге CMake выбирает доступный Visual Studio generator. Каталог сборки самодостаточен по DLL: CMake копирует `Qt6Core`/`Qt6Network`/`Qt6SerialPort` (для Debug — `*d.dll`) рядом с `motor-cli.exe` и `motor-cli-tests.exe`, а `build.ps1` добавляет VC++ CRT (`VCRUNTIME140*.dll`, `MSVCP140*.dll` из Redistributable) и `icuuc.dll` (из `-ExtraDllDir` или `System32`) в оба каталога. Поэтому после `build.ps1` или `cmake --build` с `-DCMAKE_PREFIX_PATH` можно запускать `ctest --test-dir build --output-on-failure` и `build\bin\Release\motor-cli.exe` без добавления Qt `bin` в `PATH`. `test.ps1` также добавляет `<QtRoot>\bin` в `PATH` для запуска тестов.
 
 ## 5. Кросс-сборка Windows x64 на Linux (используется в текущем окружении)
 
@@ -164,6 +164,7 @@ Linux-сборка не является MVP-артефактом и испол�
 - **`msvcrtd.lib` не найден при кросс-сборке:** использовать `-DCMAKE_TRY_COMPILE_CONFIGURATION=Release`.
 - **`cl: error D8021` с `-Wno-*` или `-Wl,...`:** использован GCC/Clang-флаг при сборке MSVC; флаги в `CMakeLists.txt` обёрнуты в `NOT MSVC` (см. `D-020`).
 - **PowerShell-скрипт прерывается на предупреждении нативного инструмента:** обновить скрипты (в `scripts/build.ps1`/`test.ps1` предупреждения stderr не считаются ошибкой, проверяется `$LASTEXITCODE`).
+- **Окно «Qt6SerialPort.dll не найден» при запуске `motor-cli.exe`/`motor-cli-tests.exe` или `ctest`:** exe запущен из каталога без Qt DLL и без Qt `bin` в `PATH`. Используйте свежую сборку через `scripts/build.ps1` (DLL раскладываются рядом), `scripts/test.ps1 -QtRoot ...` или переносимую сборку `dist/motor-cli-win64`; для ручного запуска добавьте `<QtRoot>\bin` в `PATH`.
 - **Отсутствуют DLL при запуске `.exe`:** использовать переносимую сборку `dist/motor-cli-win64` (собранную `scripts/package-win64.ps1`) или добавить каталог Qt `bin` в `PATH`; для переносимого каталога `-ExtraDllDir` задаёт источник недостающих DLL.
 
 ## 10. Связанные документы и задачи
