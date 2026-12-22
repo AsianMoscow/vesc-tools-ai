@@ -379,7 +379,9 @@ static void testFakeDeviceProtocol() {
     CHECK(info.hardwareName == QStringLiteral("TestHW"), "fake hardware name");
     CHECK(info.firmwareName == QStringLiteral("TestFW"), "fake firmware name");
     MC_VALUES v = session.readValues(500);
-    CHECK(std::abs(session.readAdc1Voltage(500) - 1.234) < 0.00001, "ADC1 voltage distinct from throttle and ADC2");
+    const auto adc = session.readAdcVoltages(500);
+    CHECK(std::abs(adc.adc1 - 1.234) < 0.00001, "ADC1 voltage distinct from throttle and ADC2");
+    CHECK(std::abs(adc.adc2 - 2.5) < 0.00001, "ADC2 voltage distinct from decoded brake");
     CHECK(std::abs(v.v_in - 52.4) < 0.05, "fake voltage decoded");
     CHECK(std::abs(v.temp_mos - 32.5) < 0.05, "fake temp decoded");
     CHECK(v.vesc_id == 7, "fake controller id decoded");

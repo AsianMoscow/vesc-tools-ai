@@ -47,7 +47,8 @@ public:
     DeviceInfo requestFirmwareInfo(int timeoutMs, bool updateCache = true);
     const DeviceInfo &info() const { return m_info; }
     MC_VALUES readValues(int timeoutMs);
-    double readAdc1Voltage(int timeoutMs);
+    struct AdcVoltages { double adc1; double adc2; };
+    AdcVoltages readAdcVoltages(int timeoutMs);
     void readMotorConfig(ConfigParams *config, int timeoutMs);
     void readAppConfig(ConfigParams *config, int timeoutMs);
     void writeMotorConfig(ConfigParams *config, int timeoutMs);

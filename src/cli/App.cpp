@@ -207,7 +207,7 @@ static const QStringList &statusFields() {
         QStringLiteral("erpm"), QStringLiteral("mosfet_temp_c"), QStringLiteral("motor_temp_c"),
         QStringLiteral("fault"), QStringLiteral("duty_cycle"), QStringLiteral("amp_hours"),
         QStringLiteral("amp_hours_charged"), QStringLiteral("watt_hours"), QStringLiteral("watt_hours_charged"),
-        QStringLiteral("tachometer"), QStringLiteral("controller_id"), QStringLiteral("adc1_v")
+        QStringLiteral("tachometer"), QStringLiteral("controller_id"), QStringLiteral("adc1_v"), QStringLiteral("adc2_v")
     };
     return f;
 }
@@ -249,9 +249,11 @@ static QJsonObject filterStatus(const QJsonObject &full, const QStringList &fiel
                                 DeviceSession &session, int timeoutMs) {
     if (fields.isEmpty()) return full;
     QJsonObject o;
-    for (const QString &f : fields) {
-        if (f == QStringLiteral("adc1_v")) o.insert(f, Json::finiteOrNull(session.readAdc1Voltage(timeoutMs)));
-        else o.insert(f, full.value(f));
+    for (const QString &f : fields) o.insert(f, full.value(f));
+    if (fields.contains(QStringLiteral("adc1_v")) || fields.contains(QStringLiteral("adc2_v"))) {
+        const auto volts = session.readAdcVoltages(timeoutMs);
+        if (fields.contains(QStringLiteral("adc1_v"))) o.insert(QStringLiteral("adc1_v"), Json::finiteOrNull(volts.adc1));
+        if (fields.contains(QStringLiteral("adc2_v"))) o.insert(QStringLiteral("adc2_v"), Json::finiteOrNull(volts.adc2));
     }
     return o;
 }

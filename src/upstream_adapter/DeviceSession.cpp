@@ -163,17 +163,17 @@ DeviceInfo DeviceSession::requestFirmwareInfo(int timeoutMs, bool updateCache) {
     return info;
 }
 
-double DeviceSession::readAdc1Voltage(int timeoutMs) {
+DeviceSession::AdcVoltages DeviceSession::readAdcVoltages(int timeoutMs) {
     if (!isOpen()) throw AppError(ErrorCode::ConnectionFailed, QStringLiteral("Serial port is not open"));
     m_lostMessage.clear();
     QEventLoop loop;
     QTimer timer;
     timer.setSingleShot(true);
     bool got = false;
-    double voltage = 0;
+    AdcVoltages voltages{};
     connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
-    connect(m_commands, &Commands::decodedAdcReceived, &loop, [&](double, double volts, double, double) {
-        voltage = volts;
+    connect(m_commands, &Commands::decodedAdcReceived, &loop, [&](double, double v1, double, double v2) {
+        voltages = {v1, v2};
         got = true;
         loop.quit();
     });
@@ -182,8 +182,8 @@ double DeviceSession::readAdc1Voltage(int timeoutMs) {
     m_commands->getDecodedAdc();
     if (!got) loop.exec();
     m_activeLoop = nullptr;
-    if (!got) failWait(QStringLiteral("adc1_v"), timeoutMs, m_lostMessage);
-    return voltage;
+    if (!got) failWait(QStringLiteral("adc"), timeoutMs, m_lostMessage);
+    return voltages;
 }
 
 MC_VALUES DeviceSession::readValues(int timeoutMs) {

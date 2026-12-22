@@ -1,5 +1,9 @@
 # PROGRESS — журнал выполненных работ
 
+## 2026-12-22 — DIAG-014
+
+DeviceSession, App, Schema, schemas/status.json, CLI.md и JSON_API.md: общий запрос напряжений ADC1/ADC2. test_main.cpp проверяет оба канала. Windows Release, CTest 1/1; на 75_100_V2 FW 6.06 monitor подтвердил переход ADC2 от высокого уровня к низкому при замыкании концевика. Запись и испытание торможения не выполнялись: неизвестны пределы батареи и BMS.
+
 ## 2026-12-22 — DIAG-013
 
 DeviceSession, App, Schema, schemas/status.json, CLI.md и JSON_API.md: напряжение ADC1 через upstream `getDecodedAdc` по явному запросу. В test_main.cpp проверено различение каналов и нормированной команды. Windows Release, CTest 1/1; на 75_100_V2 FW 6.06 проверены status и monitor, возврат сигнала и чтение после записи. Проверку тяги под нагрузкой не проводили. Конфигурации и история устройства остаются локальными.

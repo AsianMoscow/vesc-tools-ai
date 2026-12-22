@@ -78,6 +78,12 @@
         "null"
       ]
     },
+    "adc2_v": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
     "amp_hours": {
       "type": [
         "number",
