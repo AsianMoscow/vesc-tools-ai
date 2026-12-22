@@ -1,0 +1,33 @@
+id: "AI-101"
+title: "Пересчитать статусы задач"
+parent: "—"
+priority: "P0"
+status: "done"
+requires:
+  hardware: false
+  windows: false
+  owner_permission: false
+depends_on:
+  []
+goal:
+  "Выполнить: пересчитать статусы задач."
+read_first:
+  - "AGENTS.md"
+  - ".ai/CONTEXT.md"
+  - ".ai/TASKS.md"
+  - "docs/"
+steps:
+  - "Сверить строки .ai/TASKS.md и .ai/tasks/*.yaml"
+  - "Пересчитать done/todo/in_progress/blocked"
+  - "Обновить заголовок и сводные таблицы"
+acceptance:
+  - "Выполнено по критериям AGENTS.md"
+  - "Результат отражён в .ai/PROGRESS.md и .ai/CONTEXT.md"
+  - "Изменения закоммичены в dev"
+forbidden:
+  - "Изменение upstream/vesc_tool напрямую."
+  - "Запись в контроллер без явного разрешения владельца в текущей задаче."
+  - "Автоматический повтор изменяющей команды после TIMEOUT/CONNECTION_FAILED."
+  - "Выдумывание протокола, параметров, диапазонов и поведения прошивки."
+  - "Коммит секретов, build-*, dist, runtime-данных и локального репозитория истории."
+result: "Выполнено 2026-12-22 в рамках актуализации документации и декомпозиции задач."

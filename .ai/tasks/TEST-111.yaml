@@ -1,0 +1,36 @@
+id: "TEST-111"
+title: "Проверить config describe для motor"
+parent: "TEST-005"
+priority: "P1"
+status: "todo"
+requires:
+  hardware: true
+  windows: true
+  owner_permission: false
+depends_on:
+  - "TEST-110"
+goal:
+  "Выполнить аппаратную проверку: проверить config describe для motor."
+read_first:
+  - "AGENTS.md"
+  - "docs/SAFETY.md"
+  - "docs/TESTING.md"
+  - "docs/CLI.md"
+  - "docs/CONFIGURATION.md"
+  - "docs/GIT_HISTORY.md"
+  - ".ai/checklists/HARDWARE.md"
+steps:
+  - "Выполнить config describe motor <name>"
+  - "Проверить тип, диапазон, единицы и enum"
+  - "Зафиксировать результат"
+acceptance:
+  - "Команда выполнена на реальном контроллере; указаны модель/прошивка"
+  - "Ожидаемый и фактический результат записаны в .ai/PROGRESS.md"
+  - "Обновлены тематический чек-лист и карточка"
+forbidden:
+  - "Изменение upstream/vesc_tool напрямую."
+  - "Запись в контроллер без явного разрешения владельца в текущей задаче."
+  - "Автоматический повтор изменяющей команды после TIMEOUT/CONNECTION_FAILED."
+  - "Выдумывание протокола, параметров, диапазонов и поведения прошивки."
+  - "Коммит секретов, build-*, dist, runtime-данных и локального репозитория истории."
+result: ""

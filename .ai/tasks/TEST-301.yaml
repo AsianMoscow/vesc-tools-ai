@@ -1,0 +1,35 @@
+id: "TEST-301"
+title: "Подготовить таблицу сравнения показателей"
+parent: "TEST-010"
+priority: "P1"
+status: "todo"
+requires:
+  hardware: false
+  windows: false
+  owner_permission: false
+depends_on:
+  []
+goal:
+  "Выполнить сверку с VESC Tool: подготовить таблицу сравнения показателей."
+read_first:
+  - "AGENTS.md"
+  - "docs/SAFETY.md"
+  - "docs/TESTING.md"
+  - "docs/CLI.md"
+  - "docs/JSON_API.md"
+  - ".ai/checklists/VESC_COMPARISON.md"
+steps:
+  - "Определить перечень показателей и параметров"
+  - "Подготовить таблицу ожидаемых полей CLI и VESC Tool"
+  - "Сохранить шаблон протокола в чек-листе"
+acceptance:
+  - "В протоколе указаны модель, прошивка, дата, команды и оба значения"
+  - "Результат записан в .ai/PROGRESS.md и .ai/checklists/VESC_COMPARISON.md"
+  - "Расхождения отражены в KI/карточках"
+forbidden:
+  - "Изменение upstream/vesc_tool напрямую."
+  - "Запись в контроллер без явного разрешения владельца в текущей задаче."
+  - "Автоматический повтор изменяющей команды после TIMEOUT/CONNECTION_FAILED."
+  - "Выдумывание протокола, параметров, диапазонов и поведения прошивки."
+  - "Коммит секретов, build-*, dist, runtime-данных и локального репозитория истории."
+result: ""

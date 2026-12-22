@@ -1,0 +1,36 @@
+id: "TEST-120"
+title: "Проверить полный цикл обратимого изменения и восстановления"
+parent: "TEST-005"
+priority: "P1"
+status: "todo"
+requires:
+  hardware: true
+  windows: true
+  owner_permission: true
+depends_on:
+  - "TEST-119"
+goal:
+  "Выполнить аппаратную проверку: проверить полный цикл обратимого изменения и восстановления."
+read_first:
+  - "AGENTS.md"
+  - "docs/SAFETY.md"
+  - "docs/TESTING.md"
+  - "docs/CLI.md"
+  - "docs/CONFIGURATION.md"
+  - "docs/GIT_HISTORY.md"
+  - ".ai/checklists/HARDWARE.md"
+steps:
+  - "Получить явное разрешение владельца"
+  - "Выполнить dry-run, показать diff, выполнить apply"
+  - "Проверить backup, verified, историю и восстановить исходную копию"
+acceptance:
+  - "Команда выполнена на реальном контроллере; указаны модель/прошивка"
+  - "Ожидаемый и фактический результат записаны в .ai/PROGRESS.md"
+  - "Обновлены тематический чек-лист и карточка"
+forbidden:
+  - "Изменение upstream/vesc_tool напрямую."
+  - "Запись в контроллер без явного разрешения владельца в текущей задаче."
+  - "Автоматический повтор изменяющей команды после TIMEOUT/CONNECTION_FAILED."
+  - "Выдумывание протокола, параметров, диапазонов и поведения прошивки."
+  - "Коммит секретов, build-*, dist, runtime-данных и локального репозитория истории."
+result: ""

@@ -1,0 +1,36 @@
+id: "CONF-108"
+title: "Добавить тест повреждённых метаданных"
+parent: "CONF-003"
+priority: "P1"
+status: "todo"
+requires:
+  hardware: false
+  windows: false
+  owner_permission: false
+depends_on:
+  - "CONF-107"
+goal:
+  "Выполнить проверку Custom Configuration: добавить тест повреждённых метаданных."
+read_first:
+  - "AGENTS.md"
+  - "docs/SAFETY.md"
+  - "docs/CONFIGURATION.md"
+  - "docs/CLI.md"
+  - "docs/JSON_API.md"
+  - ".ai/checklists/CUSTOM_CONFIG.md"
+  - "upstream/vesc_tool/"
+steps:
+  - "Смоделировать повреждённый XML"
+  - "Проверить PROTOCOL_ERROR без падения"
+  - "Запустить scripts/test.sh"
+acceptance:
+  - "Указаны исходные файлы или результаты fake/реальной проверки"
+  - "Результат записан в .ai/PROGRESS.md и .ai/checklists/CUSTOM_CONFIG.md"
+  - "Не изменён upstream/vesc_tool"
+forbidden:
+  - "Изменение upstream/vesc_tool напрямую."
+  - "Запись в контроллер без явного разрешения владельца в текущей задаче."
+  - "Автоматический повтор изменяющей команды после TIMEOUT/CONNECTION_FAILED."
+  - "Выдумывание протокола, параметров, диапазонов и поведения прошивки."
+  - "Коммит секретов, build-*, dist, runtime-данных и локального репозитория истории."
+result: ""

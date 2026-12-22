@@ -1,0 +1,36 @@
+id: "CONN-113"
+title: "Проверить соответствие CAN ID и UUID"
+parent: "CONN-009"
+priority: "P0"
+status: "todo"
+requires:
+  hardware: true
+  windows: true
+  owner_permission: false
+depends_on:
+  - "CONN-112"
+goal:
+  "Выполнить CAN-проверку: проверить соответствие can id и uuid."
+read_first:
+  - "AGENTS.md"
+  - "docs/SAFETY.md"
+  - "docs/PROTOCOL.md"
+  - "docs/CLI.md"
+  - "docs/JSON_API.md"
+  - ".ai/checklists/CAN.md"
+  - "upstream/vesc_tool/"
+steps:
+  - "Сопоставить CAN ID из can scan с UUID"
+  - "Проверить стабильность идентификации"
+  - "Зафиксировать результат"
+acceptance:
+  - "Указаны исходные файлы или результаты fake/реальной проверки"
+  - "Результат записан в .ai/PROGRESS.md и .ai/checklists/CAN.md"
+  - "Не изменён upstream/vesc_tool"
+forbidden:
+  - "Изменение upstream/vesc_tool напрямую."
+  - "Запись в контроллер без явного разрешения владельца в текущей задаче."
+  - "Автоматический повтор изменяющей команды после TIMEOUT/CONNECTION_FAILED."
+  - "Выдумывание протокола, параметров, диапазонов и поведения прошивки."
+  - "Коммит секретов, build-*, dist, runtime-данных и локального репозитория истории."
+result: ""

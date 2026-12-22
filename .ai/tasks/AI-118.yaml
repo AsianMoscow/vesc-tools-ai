@@ -1,0 +1,33 @@
+id: "AI-118"
+title: "Проверить отсутствие секретов и артефактов"
+parent: "—"
+priority: "P1"
+status: "done"
+requires:
+  hardware: false
+  windows: false
+  owner_permission: false
+depends_on:
+  - "AI-117"
+goal:
+  "Выполнить: проверить отсутствие секретов и артефактов."
+read_first:
+  - "AGENTS.md"
+  - ".ai/CONTEXT.md"
+  - ".ai/TASKS.md"
+  - "docs/"
+steps:
+  - "Проверить git status и git diff --staged"
+  - "Проверить отсутствие build-*, dist, backup, .env, ключей"
+  - "Проверить отсутствие абсолютных локальных путей"
+acceptance:
+  - "Выполнено по критериям AGENTS.md"
+  - "Результат отражён в .ai/PROGRESS.md и .ai/CONTEXT.md"
+  - "Изменения закоммичены в dev"
+forbidden:
+  - "Изменение upstream/vesc_tool напрямую."
+  - "Запись в контроллер без явного разрешения владельца в текущей задаче."
+  - "Автоматический повтор изменяющей команды после TIMEOUT/CONNECTION_FAILED."
+  - "Выдумывание протокола, параметров, диапазонов и поведения прошивки."
+  - "Коммит секретов, build-*, dist, runtime-данных и локального репозитория истории."
+result: "Выполнено 2026-12-22 в рамках актуализации документации и декомпозиции задач."

@@ -1,0 +1,34 @@
+id: "TEST-202"
+title: "Проверить создание history snapshot"
+parent: "TEST-016"
+priority: "P1"
+status: "todo"
+requires:
+  hardware: true
+  windows: true
+  owner_permission: false
+depends_on:
+  - "TEST-201"
+goal:
+  "Проверить локальную Git-историю: проверить создание history snapshot."
+read_first:
+  - "AGENTS.md"
+  - "docs/SAFETY.md"
+  - "docs/GIT_HISTORY.md"
+  - "docs/COMMIT_FORMAT.md"
+  - ".ai/checklists/HISTORY.md"
+steps:
+  - "Получить разрешение на обращение к контроллеру только на чтение"
+  - "Выполнить history snapshot --port <port> с request metadata"
+  - "Проверить создание BEFORE-снимков"
+acceptance:
+  - "Проверка выполнена и результат записан в .ai/PROGRESS.md"
+  - "Обновлены .ai/checklists/HISTORY.md и карточка"
+  - "Локальный репозиторий истории не добавлен в публичный Git"
+forbidden:
+  - "Изменение upstream/vesc_tool напрямую."
+  - "Запись в контроллер без явного разрешения владельца в текущей задаче."
+  - "Автоматический повтор изменяющей команды после TIMEOUT/CONNECTION_FAILED."
+  - "Выдумывание протокола, параметров, диапазонов и поведения прошивки."
+  - "Коммит секретов, build-*, dist, runtime-данных и локального репозитория истории."
+result: ""

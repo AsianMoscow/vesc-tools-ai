@@ -1,0 +1,35 @@
+id: "TEST-302"
+title: "Сверить идентификацию устройства"
+parent: "TEST-010"
+priority: "P1"
+status: "todo"
+requires:
+  hardware: true
+  windows: true
+  owner_permission: false
+depends_on:
+  - "TEST-301"
+goal:
+  "Выполнить сверку с VESC Tool: сверить идентификацию устройства."
+read_first:
+  - "AGENTS.md"
+  - "docs/SAFETY.md"
+  - "docs/TESTING.md"
+  - "docs/CLI.md"
+  - "docs/JSON_API.md"
+  - ".ai/checklists/VESC_COMPARISON.md"
+steps:
+  - "Открыть VESC Tool и motor-cli info"
+  - "Сравнить модель/аппаратную конфигурацию/UUID"
+  - "Записать результат"
+acceptance:
+  - "В протоколе указаны модель, прошивка, дата, команды и оба значения"
+  - "Результат записан в .ai/PROGRESS.md и .ai/checklists/VESC_COMPARISON.md"
+  - "Расхождения отражены в KI/карточках"
+forbidden:
+  - "Изменение upstream/vesc_tool напрямую."
+  - "Запись в контроллер без явного разрешения владельца в текущей задаче."
+  - "Автоматический повтор изменяющей команды после TIMEOUT/CONNECTION_FAILED."
+  - "Выдумывание протокола, параметров, диапазонов и поведения прошивки."
+  - "Коммит секретов, build-*, dist, runtime-данных и локального репозитория истории."
+result: ""

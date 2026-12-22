@@ -1,0 +1,36 @@
+id: "TEST-107"
+title: "Проверить поток JSONL monitor"
+parent: "TEST-005"
+priority: "P1"
+status: "todo"
+requires:
+  hardware: true
+  windows: true
+  owner_permission: false
+depends_on:
+  - "TEST-106"
+goal:
+  "Выполнить аппаратную проверку: проверить поток jsonl monitor."
+read_first:
+  - "AGENTS.md"
+  - "docs/SAFETY.md"
+  - "docs/TESTING.md"
+  - "docs/CLI.md"
+  - "docs/CONFIGURATION.md"
+  - "docs/GIT_HISTORY.md"
+  - ".ai/checklists/HARDWARE.md"
+steps:
+  - "Запустить monitor с известным --count и --interval"
+  - "Проверить формат sample-строк и значения"
+  - "Зафиксировать результат"
+acceptance:
+  - "Команда выполнена на реальном контроллере; указаны модель/прошивка"
+  - "Ожидаемый и фактический результат записаны в .ai/PROGRESS.md"
+  - "Обновлены тематический чек-лист и карточка"
+forbidden:
+  - "Изменение upstream/vesc_tool напрямую."
+  - "Запись в контроллер без явного разрешения владельца в текущей задаче."
+  - "Автоматический повтор изменяющей команды после TIMEOUT/CONNECTION_FAILED."
+  - "Выдумывание протокола, параметров, диапазонов и поведения прошивки."
+  - "Коммит секретов, build-*, dist, runtime-данных и локального репозитория истории."
+result: ""

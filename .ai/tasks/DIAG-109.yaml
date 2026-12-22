@@ -1,0 +1,43 @@
+id: "DIAG-109"
+title: "Определить причину показания температуры"
+parent: "TEST-005"
+priority: "P0"
+status: "todo"
+requires:
+  hardware: false
+  windows: false
+  owner_permission: false
+depends_on:
+  - "DIAG-101"
+  - "DIAG-102"
+  - "DIAG-103"
+  - "DIAG-104"
+  - "DIAG-105"
+  - "DIAG-106"
+  - "DIAG-107"
+  - "DIAG-108"
+goal:
+  "Выполнить: определить причину показания температуры. Для DIAG-105…108 требуется контроллер/VESC Tool."
+read_first:
+  - "AGENTS.md"
+  - "docs/SAFETY.md"
+  - "docs/PROTOCOL.md"
+  - "docs/CLI.md"
+  - "docs/JSON_API.md"
+  - "src/upstream_adapter/"
+  - "upstream/vesc_tool/"
+steps:
+  - "Обобщить DIAG-101…DIAG-108"
+  - "Отделить поведение CLI от поведения прошивки/железа"
+  - "Сформулировать доказательное заключение"
+acceptance:
+  - "Указаны исходные файлы/функции или команды и результаты"
+  - "Подтверждено соответствие либо описано расхождение"
+  - "Результат записан в .ai/PROGRESS.md и .ai/checklists/HARDWARE.md"
+forbidden:
+  - "Изменение upstream/vesc_tool напрямую."
+  - "Запись в контроллер без явного разрешения владельца в текущей задаче."
+  - "Автоматический повтор изменяющей команды после TIMEOUT/CONNECTION_FAILED."
+  - "Выдумывание протокола, параметров, диапазонов и поведения прошивки."
+  - "Коммит секретов, build-*, dist, runtime-данных и локального репозитория истории."
+result: ""

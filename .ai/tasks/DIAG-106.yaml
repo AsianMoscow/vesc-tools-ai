@@ -1,0 +1,36 @@
+id: "DIAG-106"
+title: "Прочитать настройки температурного датчика"
+parent: "TEST-005"
+priority: "P0"
+status: "todo"
+requires:
+  hardware: true
+  windows: true
+  owner_permission: false
+depends_on:
+  - "DIAG-105"
+goal:
+  "Выполнить: прочитать настройки температурного датчика. Для DIAG-105…108 требуется контроллер/VESC Tool."
+read_first:
+  - "AGENTS.md"
+  - "docs/SAFETY.md"
+  - "docs/PROTOCOL.md"
+  - "docs/CLI.md"
+  - "docs/JSON_API.md"
+  - "src/upstream_adapter/"
+  - "upstream/vesc_tool/"
+steps:
+  - "Прочитать app/motor параметры температурного датчика"
+  - "Проверить наличие/тип датчика в конфигурации"
+  - "Зафиксировать значения без записи"
+acceptance:
+  - "Указаны исходные файлы/функции или команды и результаты"
+  - "Подтверждено соответствие либо описано расхождение"
+  - "Результат записан в .ai/PROGRESS.md и .ai/checklists/HARDWARE.md"
+forbidden:
+  - "Изменение upstream/vesc_tool напрямую."
+  - "Запись в контроллер без явного разрешения владельца в текущей задаче."
+  - "Автоматический повтор изменяющей команды после TIMEOUT/CONNECTION_FAILED."
+  - "Выдумывание протокола, параметров, диапазонов и поведения прошивки."
+  - "Коммит секретов, build-*, dist, runtime-данных и локального репозитория истории."
+result: ""
