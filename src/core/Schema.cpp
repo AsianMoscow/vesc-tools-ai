@@ -131,6 +131,7 @@ static QJsonObject getBase(const QString &name) {
         QJsonValue numberOrNull = obj({{QStringLiteral("type"), QJsonArray{QStringLiteral("number"), QStringLiteral("null")}}});
         QJsonObject props = obj({
             {QStringLiteral("voltage_v"), numberOrNull},
+            {QStringLiteral("adc1_v"), numberOrNull},
             {QStringLiteral("motor_current_a"), numberOrNull},
             {QStringLiteral("input_current_a"), numberOrNull},
             {QStringLiteral("erpm"), obj({{QStringLiteral("type"), QJsonArray{QStringLiteral("number"), QStringLiteral("null")}}})},

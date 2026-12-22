@@ -207,7 +207,7 @@ static const QStringList &statusFields() {
         QStringLiteral("erpm"), QStringLiteral("mosfet_temp_c"), QStringLiteral("motor_temp_c"),
         QStringLiteral("fault"), QStringLiteral("duty_cycle"), QStringLiteral("amp_hours"),
         QStringLiteral("amp_hours_charged"), QStringLiteral("watt_hours"), QStringLiteral("watt_hours_charged"),
-        QStringLiteral("tachometer"), QStringLiteral("controller_id")
+        QStringLiteral("tachometer"), QStringLiteral("controller_id"), QStringLiteral("adc1_v")
     };
     return f;
 }
@@ -245,10 +245,14 @@ static QJsonObject statusObject(const MC_VALUES &v) {
     return o;
 }
 
-static QJsonObject filterStatus(const QJsonObject &full, const QStringList &fields) {
+static QJsonObject filterStatus(const QJsonObject &full, const QStringList &fields,
+                                DeviceSession &session, int timeoutMs) {
     if (fields.isEmpty()) return full;
     QJsonObject o;
-    for (const QString &f : fields) o.insert(f, full.value(f));
+    for (const QString &f : fields) {
+        if (f == QStringLiteral("adc1_v")) o.insert(f, Json::finiteOrNull(session.readAdc1Voltage(timeoutMs)));
+        else o.insert(f, full.value(f));
+    }
     return o;
 }
 
@@ -423,7 +427,7 @@ int App::runMonitor(DeviceSession &session, const Options &opts) {
             sample.insert(QStringLiteral("command"), QStringLiteral("monitor"));
             sample.insert(QStringLiteral("type"), QStringLiteral("sample"));
             sample.insert(QStringLiteral("timestamp"), Json::timestampUtc());
-            sample.insert(QStringLiteral("data"), filterStatus(statusObject(values), fields));
+            sample.insert(QStringLiteral("data"), filterStatus(statusObject(values), fields, session, opts.timeoutMs));
             emitLine(sample);
             ++samples;
             lastSampleAt = elapsed.elapsed();
@@ -1457,7 +1461,7 @@ int App::dispatch(const Options &opts) {
         auto session = connectDevice(opts);
         snapshotRequest(*session);
         MC_VALUES values = session->readValues(opts.timeoutMs);
-        printJson(Json::successEnvelope(cmd, filterStatus(statusObject(values), selectedFields(opts))));
+        printJson(Json::successEnvelope(cmd, filterStatus(statusObject(values), selectedFields(opts), *session, opts.timeoutMs)));
         return 0;
     }
     if (cmd == QStringLiteral("faults")) {

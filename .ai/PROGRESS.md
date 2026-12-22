@@ -1,5 +1,9 @@
 # PROGRESS — журнал выполненных работ
 
+## 2026-12-22 — DIAG-013
+
+DeviceSession, App, Schema, schemas/status.json, CLI.md и JSON_API.md: напряжение ADC1 через upstream `getDecodedAdc` по явному запросу. В test_main.cpp проверено различение каналов и нормированной команды. Windows Release, CTest 1/1; на 75_100_V2 FW 6.06 проверены status и monitor, возврат сигнала и чтение после записи. Проверку тяги под нагрузкой не проводили. Конфигурации и история устройства остаются локальными.
+
 ## 2026-12-22 — TEST-005
 
 Windows, USB, 75_100_V2 FW 6.06: diagnostics успешна, FAULT_CODE_NONE. history log и verify подтвердили BEFORE и контрольные суммы motor/app. CTest 1/1. Записи в контроллер не было. Обновлены TASKS, CONTEXT, HANDOFF, KNOWN_ISSUES и PROGRESS. Остались сверка температуры мотора и полный сценарий TEST-016.

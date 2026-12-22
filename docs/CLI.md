@@ -115,6 +115,7 @@ motor-cli can scan --port COM5
 ```bash
 motor-cli monitor --port COM5 --interval 100 --duration 10
 motor-cli status --port COM5 --fields voltage_v,erpm,motor_current_a
+motor-cli monitor --port COM5 --fields adc1_v,erpm,fault --interval 100 --duration 10
 ```
 
 ## 6. Конфигурация
