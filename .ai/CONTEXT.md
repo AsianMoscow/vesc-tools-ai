@@ -2,6 +2,8 @@
 
 > DIAG-013/014 завершены 2026-12-22: `status` и `monitor` поддерживают `--fields adc1_v,adc2_v`. 125/130 выполнено.
 
+> 2026-12-22: на 75/100 V2 (FW 6.06) настроены газ ADC1 (0.9–2.62 В), тормоз ADC2 (`Current No Reverse Brake ADC2`, инверсия), `l_watt_max=2000` Вт, `l_in_current_min=-2` А, `l_battery_regen_cut_start=66`/`end=67` В, `ramp_time_pos=3` с, `l_current_min=-85` А. Ходовые испытания не проводились.
+
 > 2026-12-22: dev, TEST-005 в работе, 4 blocked. USB diagnostics прошла; далее проверить датчик мотора. Ниже сводка на 19 декабря.
 
 ## 1. Кратко
